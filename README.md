@@ -759,8 +759,10 @@ SMOKE_SKIP_DENSE=1 npm run smoke:matrix   # skip the scenarios that load the loc
     loopback-only publish, `SIGTERM` exit 0. Emulation is not the same as native x86_64
     hardware; run the CI workflow (which targets `ubuntu-latest`, i.e. linux/amd64, on Node 22
     and 24) or a real x86_64 host before relying on that platform.
-  - The CI workflow is configured but was not executed in this environment; do not treat the
-    local results above as a CI pass.
+  - CI (`.github/workflows/ci.yml`) ran on GitHub's `ubuntu-latest` runners (native
+    linux/amd64) for this release branch and passed all three jobs: `test (node 22)`,
+    `test (node 24)` and `container build + run` (run 43076601682, 2026-11-11). This is real
+    x86_64 CI evidence, distinct from the emulated build above.
 
 
 The document suite (`test/documents.test.js`, `test/rank-chunks.test.js`) covers happy-path
@@ -923,9 +925,10 @@ the method, path, status and error class.
 `npm audit --audit-level=high`, the full test suite, all four evaluation suites
 (`eval:extract`'s live-LLM path skips without a provider key, `eval:memory --strict` uses the
 dense local model), the private smoke matrix, a real startup plus `/healthz`/`/readyz` check,
-and a container build that runs the image, the suite and a clean `SIGTERM` exit. The workflow
-is not a substitute for the target-platform verification recorded for a release; check the
-actual CI run for the commit you deploy.
+and a container build that runs the image, the suite and a clean `SIGTERM` exit. For this
+release branch the workflow ran on `ubuntu-latest` and all three jobs passed (Node 22, Node 24,
+and container build + run; run 43076601682 on 2026-11-11). A CI pass is not a staging
+deployment; check the actual run for the commit you deploy.
 
 Public deployment is a separate, explicit decision; this section covers a private
 instance only.
