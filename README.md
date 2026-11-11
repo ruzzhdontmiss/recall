@@ -59,6 +59,7 @@ lib/storage/sqlite.js     SQLite backend (better-sqlite3, WAL, transactions, ind
 lib/storage/json.js       legacy JSON backend (kept for rollback)
 lib/storage/migrations/   explicit SQL schema migrations (001 storage, 002 auth, 003 documents)
 lib/storage/vectors.js    embedding encode/decode + validation
+lib/backup.js             consistent SQLite/JSON backup, manifest verification, fresh-target restore
 lib/documents/            upload pipeline: storage, extract (txt/md/pdf), pdf-worker, chunk, ingest
 lib/extract.js            orchestrates LLM vs regex; applies slot/TTL mechanics
 lib/extract/              openai / anthropic / gemini structured extractors + regex
@@ -66,7 +67,7 @@ lib/embeddings/           xenova (default) / openai / gemini / tfidf
 lib/search.js             hybrid ranking over stored vectors
 lib/tfidf.js              TF-IDF fallback scorer
 public/                   vanilla HTML/CSS/JS dashboard (API-key field + authenticated calls)
-scripts/                  key CLI, migrations, evaluation scripts, smoke test + matrix
+scripts/                  key CLI, migrations, backup/restore, evaluation scripts, smoke test + matrix
 test/                     node:test regression suite
 Dockerfile / docker-compose.yml / .github/workflows/ci.yml   deployment + CI
 ```
@@ -127,9 +128,9 @@ npm start
 # open http://localhost:6767 and paste the key into the "api key" field
 ```
 
-Requires **Node.js >= 22** (developed and tested on Node 23.11; the PDF extractor `unpdf`
-targets Node 22+). Data is stored in SQLite by default (`data/recall.db`), and uploaded files
-under `data/uploads/`.
+Requires **Node.js >= 22** (the PDF extractor `unpdf` targets Node 22+; this release was
+tested locally on Node 26.13 and is configured for Node 22/24 in CI). Data is stored in SQLite
+by default (`data/recall.db`), and uploaded files under `data/uploads/`.
 
 On the first request with the default embedding provider, `bge-base-en-v1.5` (~100 MB) is
 downloaded and cached. After that, search is local and key-free.
@@ -157,6 +158,8 @@ back.
 | `DEV_TENANT` / `DEV_CONTAINER` | `dev` / `dev` | Tenant/container used in `dev` mode. |
 | `RATE_LIMIT_PER_MIN` | `120` | Per-key overall request budget. |
 | `RATE_LIMIT_EXPENSIVE_PER_MIN` | `30` | Budget for embedding/LLM operations. |
+| `PRE_PARSE_RATE_LIMIT_PER_MIN` | `600` | Per-IP budget enforced **before** JSON parsing on `/v1`. Health/readiness and static files are outside it. |
+| `TRUST_PROXY` | `false` | Express `trust proxy`. Set `loopback` (or an explicit comma list of `loopback`/`linklocal`/`uniquelocal`) only when a trusted proxy is the sole ingress. `true`/`*` is rejected so a direct client cannot spoof `X-Forwarded-For`. |
 | `CORS_ORIGINS` | *(off)* | Explicit comma-separated allowlist. Never a wildcard. |
 | `EMBEDDINGS_PROVIDER` | `xenova` | `xenova` \| `openai` \| `gemini` \| `tfidf`. |
 | `EMBEDDINGS_MODEL` | provider default | Override the embedding model id. |
@@ -280,6 +283,17 @@ Per-key request limits are enforced **in memory, in a single process** (defaults
 operations: `POST /v1/add`, `GET /v1/search`, and `GET /v1/profile` when a `q` is supplied).
 Exceeding a limit returns `429` with a `Retry-After` header. Counters are not shared across
 processes — see [Limitations](#limitations).
+
+A separate, cheaper **per-IP budget** (`PRE_PARSE_RATE_LIMIT_PER_MIN=600`) runs before the
+JSON body parser on `/v1`, so an unauthenticated client cannot force parsing work before a key
+is checked. `/healthz`, `/readyz` and static assets are deliberately outside it. Compressed
+request bodies are rejected (`415`) rather than inflated; send uncompressed JSON. Malformed
+JSON returns `400`, and a body over the `2mb` JSON limit returns `413`.
+
+If a reverse proxy is the only ingress, set `TRUST_PROXY=loopback` so `req.ip` reflects
+`X-Forwarded-For` and each client gets its own pre-parse bucket. Never set it to `true`/`*`:
+the configuration rejects a wildcard trust because a direct client could then choose its own
+address.
 
 ### CORS
 
@@ -480,16 +494,18 @@ printed.
 
 ### Backup and rollback
 
-- **Backup:** with the app stopped, copy `data/recall.db` (and any `-wal`/`-shm` sidecars) **and
-  the `data/uploads/` directory** — the database stores documents, chunks and embeddings, but
-  the original uploaded files live on disk. Losing `uploads/` does not break search (chunk text
-  and vectors are in the database) but breaks exact byte-level retention. You can also use
-  `sqlite3 data/recall.db ".backup data/recall-backup.db"`. The migration command additionally
-  stores a timestamped copy of the source JSON under `data/backups/`.
+`data/backups/` and the commands below are **not** a backup of uploaded files. Use the
+dedicated `npm run backup` tooling described under
+[Operations → Backup and restore](#backup-and-restore); it snapshots SQLite with SQLite's own
+backup API and captures `uploads/`, a manifest and verification hashes in one self-contained
+directory.
+
 - **Rollback to JSON:** set `STORAGE_BACKEND=json` and restart. The original `data/store.json`
   is left intact by the migration, so this restores the previous behaviour exactly.
 - The JSON store is never removed automatically; delete it yourself only after you are
   satisfied the SQLite data is correct.
+- The migration command's timestamped JSON copy under `data/backups/` is a migration artifact,
+  not a complete database-plus-uploads backup.
 
 ### Reconcile files with records
 
@@ -617,6 +633,16 @@ curve.
 changes its server-side model behaviour without changing the id, Recall cannot detect it and the
 space is treated as unchanged.
 
+### Hosted provider verification
+
+The **offline** Xenova and TF-IDF paths are the verified baseline. The hosted embedding
+providers (OpenAI, Gemini) and hosted extraction providers (OpenAI, Anthropic, Gemini) are
+implemented, and their schemas, timeout/error handling, identity metadata and fallback behavior
+are covered by unit tests. **Live success-path verification requires credentials that were not
+available in this environment**, so do not treat a hosted provider call as verified until you
+run it with your own key. The API never logs the key, and a missing or failing key falls back to
+the offline path rather than blocking the service.
+
 If the local model fails to load and you have not opted into a cloud provider, search falls back
 to TF-IDF and the server logs that clearly.
 
@@ -665,9 +691,19 @@ then measures retrieval. `--strict` enforces the fixture thresholds and fails on
 `--abstention` prints the `minScore` false-positive/false-negative trade-off curve;
 `--diagnose` prints the top five candidates and a lexical comparison for every miss.
 
+The strict thresholds are calibrated for the **dense local provider**. Running the same set
+with `EMBEDDINGS_PROVIDER=tfidf` is a useful lexical reference, but its scores are not expected
+to meet the dense thresholds; it is not a failure of the retrieval code and the thresholds must
+not be lowered to manufacture a pass. Hosted-provider live success paths are verified separately
+only when credentials are available (see [Hosted provider verification](#hosted-provider-verification)).
+
 Tests use Node's built-in runner with temporary directories and never touch the real store.
 They run with `EMBEDDINGS_PROVIDER=tfidf` and `EXTRACTION_PROVIDER=regex` for speed and
 determinism; live model/LLM paths are exercised separately by the eval scripts.
+`test/backup-restore.test.js` creates a real SQLite/JSON store and uploads, backs it up, restores
+into a fresh directory, starts a server against the restored data and verifies memory search,
+document provenance and deletion; it also covers overwrite refusal, hash corruption, unsafe
+manifest paths and symlinks.
 
 ### Smoke test against a running instance
 
@@ -700,20 +736,22 @@ SMOKE_SKIP_DENSE=1 npm run smoke:matrix   # skip the scenarios that load the loc
   that will not run.
 - **Reproducible installs.** Dependencies resolve from `package-lock.json`; use `npm ci` (never
   `npm install` in deployment). A clean `npm ci` from the committed lockfile installs the full
-  tree with **0 audit vulnerabilities** and the whole suite passes.
+  tree; at the private-beta release candidate `npm audit` reported **0 vulnerabilities** after
+  updating `body-parser` to `1.20.9` and `qs` to `6.16.2`. Re-run `npm audit` yourself; a clean
+  audit is a point-in-time result, not a permanent property.
 - **Native modules.** Local embeddings run on `onnxruntime-node` and `sharp`, which ship prebuilt
   platform binaries. `npm ls` shows a few `extraneous` / `UNMET OPTIONAL DEPENDENCY` entries for
   *other* platforms (Windows, Linux/musl variants) — this is expected npm behaviour for optional
   platform packages and `npm ci` reproduces it exactly; it is not a broken tree.
 - **Model cache.** `EMBEDDINGS_CACHE_DIR` defaults inside `node_modules`, so a container must
   mount a persistent volume for it (or point it elsewhere) to avoid re-downloading the model on
-  every start.
-- **Cross-platform.** Verified on macOS (darwin-arm64) and in the Linux image on both
-  `linux/amd64` and `linux/arm64` (Node 22): build from the committed lockfile, the full suite,
-  native ONNX inference returning `ranking: "hybrid"` (the `onnxruntime-node` shared library is
-  confirmed mapped in the process), database/uploads persistence across a restart, graceful
-  `SIGTERM` (exit 0), non-root execution, and loopback-only publishing. The `container` CI job
-  repeats the build and runtime checks on `ubuntu-latest`.
+  every start. `EMBEDDINGS_OFFLINE=true` prevents network fetches; use it with
+  `EMBEDDINGS_LOCAL_MODEL_PATH` for an air-gapped install.
+- **Platform verification.** The test suite is verified locally on macOS (darwin-arm64, Node
+  26.13). The container image is built and exercised on the host architecture in the release
+  verification; the CI workflow targets `ubuntu-latest` (linux/amd64) on Node 22 and 24. Do not
+  infer x86_64 verification from a local arm64 build — check the recorded CI/container result
+  for the platform you intend to deploy.
 
 
 The document suite (`test/documents.test.js`, `test/rank-chunks.test.js`) covers happy-path
@@ -809,19 +847,52 @@ rate limiter is per-process.
 
 ### Backup and restore
 
-Back up the database and the upload directory together — they must be consistent as
-a set. The model cache is optional (it regenerates).
+Use the built-in, verified tooling. It snapshots SQLite with SQLite's backup API (not a file
+copy, so WAL contents are included consistently), captures the upload files, and writes a
+manifest with hashes, integrity results and row counts. It works with the server running or
+stopped; for the cleanest snapshot, run it while writes are idle.
 
 ```bash
-# with the service stopped
-tar czf "recall-backup-$(date +%F).tgz" -C /app data
+# Create ./backups/recall-<UTC timestamp> (or choose a protected off-host path):
+npm run backup
+npm run backup -- --out /secure/backups/recall-2026-11-11
+
+# Verify an existing backup without restoring it:
+npm run backup -- --inspect /secure/backups/recall-2026-11-11
+
+# Restore into a FRESH directory, never the live DATA_DIR:
+npm run restore -- --from /secure/backups/recall-2026-11-11 --to /srv/recall-restored
+DATA_DIR=/srv/recall-restored npm start
 ```
 
-Restore by extracting over `DATA_DIR` with the service stopped. The SQLite store is
-a single `recall.db` in WAL mode; a snapshot taken while the service runs must
-include `recall.db-wal`/`-shm`, or stop the service first. `npm run db:migrate-json`
-migrates a legacy JSON store, and `npm run storage:reconcile` reports files not
-referenced by any record (dry-run by default).
+A backup directory contains `recall.db` (or `store.json` for the legacy JSON backend),
+`uploads/`, and `manifest.json`. It deliberately excludes `tmp/`, symlinks, directories,
+caches and `.env` files. The manifest records the app version/commit, schema migrations, row
+counts, per-upload SHA-256 and size, and the database integrity/foreign-key result. **A backup
+contains private data**: document text and hashed API keys live in the database, so store and
+transfer it as sensitive material (encrypt off-host copies and restrict permissions).
+
+Restore verifies every hash, the database integrity and foreign-key check, row counts and every
+document's referenced upload before reporting success. It refuses a non-empty target, a target
+that overlaps the live data directory or the backup, and any manifest path that escapes the
+backup; it never follows a symlink. A failed restore removes only what it created.
+
+**RPO:** the backup interval. A nightly backup therefore has an RPO of up to 24 hours (plus
+whatever was written since the last run). Take a backup immediately before a migration or other
+destructive maintenance if zero data loss is required.
+
+**RTO:** measured in the local drill on 2026-11-11 (4 documents, 3 memories, 1 upload):
+restore took **15 ms**, the restored server became ready in **160 ms**, and restore-to-ready was
+**~175 ms**; the full drill, including backup and HTTP verification, took 533 ms. Restore time
+scales with database size and the number and size of upload files, so measure again on the real
+target hardware and with representative data. The drill verified health/readiness, API-key
+authentication, memory search, document search with filename/source/chunk provenance, document
+deletion (file and searchable content removed only from the restored copy), memory forgetting,
+and `SIGTERM` exit `0` for both servers.
+
+`npm run db:migrate-json` migrates a legacy JSON store, and `npm run storage:reconcile`
+reports files not referenced by any record (dry-run by default; `--apply` to delete). Neither
+replaces a backup.
 
 ### Logs
 
@@ -832,10 +903,13 @@ the method, path, status and error class.
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs on Node 22 and 24 — lockfile install,
-`npm audit --audit-level=high`, the full test suite, all four evaluation suites, a
-real startup plus `/healthz`/`/readyz` check, and a container build that runs the
-image and verifies a clean `SIGTERM` exit.
+`.github/workflows/ci.yml` is configured to run on Node 22 and 24 — lockfile install,
+`npm audit --audit-level=high`, the full test suite, all four evaluation suites
+(`eval:extract`'s live-LLM path skips without a provider key, `eval:memory --strict` uses the
+dense local model), the private smoke matrix, a real startup plus `/healthz`/`/readyz` check,
+and a container build that runs the image, the suite and a clean `SIGTERM` exit. The workflow
+is not a substitute for the target-platform verification recorded for a release; check the
+actual CI run for the commit you deploy.
 
 Public deployment is a separate, explicit decision; this section covers a private
 instance only.
@@ -880,14 +954,17 @@ Recall is a single-node, self-hosted engine. Known limits, stated honestly:
 - **Local/offline trust model.** Authentication and tenant isolation are enforced, but the app
   is intended to run on a trusted host behind your own network controls. Serve it over TLS and
   keep it off the public internet unless you have deliberately reviewed the deployment.
-- **`npm audit` dependencies.** Clean: `npm audit` reports **0 vulnerabilities** against the
-  installed tree. Embeddings run on `@huggingface/transformers@4.3.1` (Apache-2.0), whose Node
-  runtime is `onnxruntime-node@1.30.0` + `onnxruntime-common@1.30.0` and `sharp@0.35.5`.
+- **`npm audit` dependencies.** At the private-beta release candidate, `npm audit` reported
+  **0 vulnerabilities** after updating `body-parser` from `1.20.8` to `1.20.9` (GHSA-27r3-jxmh-p828)
+  and `qs` from `6.16.0` to `6.16.2` (GHSA-6pq8-jhm2-2vcw). Re-run both `npm audit` and
+  `npm audit --audit-level=high` against the installed tree before release; a clean result is a
+  point-in-time observation. Embeddings run on `@huggingface/transformers@4.3.1` (Apache-2.0),
+  whose Node runtime is `onnxruntime-node@1.30.0` + `onnxruntime-common@1.30.0` and `sharp@0.35.5`.
   `onnxruntime-web@1.31.0-dev.<sha>` (a pinned prerelease) and its `protobufjs@7.6.6` are
   installed as transitive dependencies but are **never executed on Node** — the Node build
-  imports `onnxruntime-node`/`onnxruntime-common`, not the web runtime — and they carry no
-  advisories. The previous `@xenova/transformers@2.17.2` tree (5 advisories: 4 high, 1 critical,
-  via `protobufjs@6` / `onnx-proto` / `sharp@0.32`) has been removed entirely.
+  imports `onnxruntime-node`/`onnxruntime-common`, not the web runtime — and they carried no
+  advisories in this audit. The previous `@xenova/transformers@2.17.2` tree (5 advisories: 4 high,
+  1 critical, via `protobufjs@6` / `onnx-proto` / `sharp@0.32`) has been removed entirely.
 
   Because the ONNX runtime changed (1.14.0 → 1.30.0), int8 inference numerics changed, so the
   stored vector space changed. Existing vectors are **not** reused: they are detected as stale
@@ -911,12 +988,13 @@ Product-oriented next steps, roughly in order:
 ## Status
 
 Functional and tested for the described scope: ingestion (raw text and `.txt`/`.md`/`.pdf`
-uploads), extraction, persistence, retrieval, authentication and tenant isolation. It is
-operationally ready for a **private, single-instance** deployment: liveness/readiness
-endpoints, draining-aware graceful shutdown, fail-fast configuration validation, a minimal
-non-root container, a smoke matrix and CI. Realistic memory workflows (updates, conflicts,
-document provenance, deletion, restart persistence, provider failure) and a deterministic
-70-question retrieval evaluation are part of the suite. Search reports how it actually ranked
-(`ranking`: `hybrid` | `dense` | `lexical` | `none`) so a degraded fallback is never presented as semantic
-search. It is a focused engineering project, **not** a production-hardened, horizontally-scaled
-service — see [Limitations](#limitations) before exposing it.
+uploads), extraction, persistence, retrieval, authentication and tenant isolation. This is a
+**private-beta candidate**, not a proven deployment: the full suite, retrieval/document
+evaluations, backup/restore drill, local container checks and the private smoke matrix have
+passed; a **real private staging host, TLS/access-control verification and live hosted-provider
+calls have not been performed** in this environment. The release branch includes the
+retrieval-quality work (hybrid reranking, `minScore`, boundary-aligned chunks) and the
+dependency/parser/reconciliation hardening. Search reports how it actually ranked (`ranking`:
+`hybrid` | `dense` | `lexical` | `none`) so a degraded fallback is never presented as semantic
+search. Single-instance only. It is a focused engineering project, **not** a production-hardened,
+horizontally-scaled service — see [Limitations](#limitations) before exposing it.
