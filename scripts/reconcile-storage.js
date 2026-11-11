@@ -67,6 +67,11 @@ function printReport(report) {
       `[reconcile] cannot read the upload directory (code=${report.dirUnreadable}); nothing was changed.`
     );
   }
+  if (report.referenceCheckFailed) {
+    console.error(
+      `[reconcile] cannot read document references (code=${report.referenceCheckFailed}); nothing was deleted.`
+    );
+  }
   if (report.missing.length) {
     console.log(`[reconcile] records with a missing file: ${report.missing.length}`);
     for (const m of report.missing) console.log(`  - document ${m.documentId}`);
@@ -80,6 +85,14 @@ function printReport(report) {
   if (report.unresolved.length) {
     console.log(`[reconcile] files skipped after a filesystem error: ${report.unresolved.length}`);
     for (const u of report.unresolved) console.log(`  - ${u.name} (code=${u.code})`);
+  }
+  if (report.skipped.length) {
+    console.log(`[reconcile] files skipped for safety: ${report.skipped.length}`);
+    for (const s of report.skipped) console.log(`  - ${s.name} (code=${s.code})`);
+  }
+  if (report.lateReferenced.length) {
+    console.log(`[reconcile] files kept after a late reference appeared: ${report.lateReferenced.length}`);
+    for (const r of report.lateReferenced) console.log(`  - ${r.name}`);
   }
   if (report.recent.length) {
     console.log(`[reconcile] recent files kept (within the grace period): ${report.recent.length}`);
@@ -118,7 +131,9 @@ async function main(argv) {
   else printReport(report);
 
   // A partial failure or an unverifiable run must surface as a non-zero exit.
-  if (report.failedRemovals.length || report.dirUnreadable) process.exitCode = 1;
+  if (report.failedRemovals.length || report.dirUnreadable || report.referenceCheckFailed) {
+    process.exitCode = 1;
+  }
 }
 
 if (require.main === module) {

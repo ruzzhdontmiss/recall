@@ -1,8 +1,9 @@
 // Stage 3 (Phase C): storage reconciliation is conservative and safe.
 //
 // Covers orphaned files, missing files, the grace period protecting in-flight
-// uploads, transient filesystem errors, idempotent repeated runs, the CLI
-// contract, and SQLite/JSON parity. Records and provenance are never modified.
+// uploads, transient filesystem errors, the pre-delete reference re-check,
+// symlink refusal, idempotent repeated runs, the CLI contract, and SQLite/JSON
+// parity. Records and provenance are never modified.
 
 const { test } = require("node:test");
 const assert = require("node:assert");
@@ -178,12 +179,13 @@ test("transient filesystem errors are reported, never treated as orphans", () =>
     writeFile(ctx.uploads, "flaky.bin");
     const fsImpl = {
       readdirSync: (p) => fs.readdirSync(p),
-      statSync: (p) => {
+      lstatSync: (p) => {
         if (path.basename(p) === "flaky.bin") {
           throw Object.assign(new Error("permission denied"), { code: "EACCES" });
         }
-        return fs.statSync(p);
+        return fs.lstatSync(p);
       },
+      statSync: (p) => fs.statSync(p),
     };
     const report = reconcileStorage({ db: ctx.store, storage, apply: true, fsImpl });
     assert.equal(report.files.orphans, 0, "an unreadable file is not proven to be an orphan");
@@ -246,6 +248,95 @@ test("a missing upload directory is not an error", () => {
     assert.equal(report.missing.length, 0);
   } finally {
     ctx.cleanup();
+  }
+});
+
+test("a file that becomes referenced after discovery is never deleted", () => {
+  for (const backend of ["sqlite", "json"]) {
+    const ctx = setup(backend);
+    try {
+      writeFile(ctx.uploads, "late.pdf");
+      let injected = false;
+      const fsImpl = {
+        ...fs,
+        readdirSync(dir) {
+          const names = fs.readdirSync(dir);
+          if (!injected) {
+            injected = true;
+            // The upload commits its document row after the reconciler has
+            // built its candidate list but before it deletes anything.
+            addReadyDoc(ctx.store, `doc-late-${backend}`, "late.pdf");
+          }
+          return names;
+        },
+      };
+
+      const report = reconcileStorage({ db: ctx.store, storage, apply: true, fsImpl });
+      assert.equal(report.removed.length, 0, "late-referenced file must not be removed");
+      assert.deepEqual(
+        report.lateReferenced.map((r) => r.name),
+        ["late.pdf"]
+      );
+      assert.ok(fs.existsSync(path.join(ctx.uploads, "late.pdf")), "file preserved");
+      assert.ok(
+        ctx.store.getDocument(`doc-late-${backend}`, "t"),
+        "the new document record is intact"
+      );
+    } finally {
+      ctx.cleanup();
+    }
+  }
+});
+
+test("symlinks are skipped and never deleted", () => {
+  const ctx = setup();
+  try {
+    const target = writeFile(ctx.uploads, "target.txt");
+    addReadyDoc(ctx.store, "doc-target", "target.txt");
+    fs.symlinkSync(target, path.join(ctx.uploads, "link.pdf"));
+
+    const report = reconcileStorage({ db: ctx.store, storage, apply: true });
+    assert.equal(report.removed.length, 0);
+    assert.ok(report.skipped.some((s) => s.name === "link.pdf" && s.code === "symlink"));
+    assert.ok(fs.existsSync(path.join(ctx.uploads, "link.pdf")), "symlink preserved");
+    assert.ok(fs.existsSync(target), "symlink target preserved");
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test("a reference-read failure keeps the file and reports a non-zero outcome", () => {
+  const dir = mkTmp();
+  const uploads = path.join(dir, "uploads");
+  fs.mkdirSync(uploads, { recursive: true });
+  process.env.UPLOAD_DIR = uploads;
+  try {
+    writeFile(uploads, "orphan.pdf");
+    let reads = 0;
+    // The reconciler reads the document list four times: validation, the
+    // initial snapshot, the missing-file scan (twice over the same snapshot),
+    // and the pre-delete re-check. Fail only on the last one.
+    const fakeDb = {
+      backend: "fake",
+      get documents() {
+        reads += 1;
+        if (reads >= 4) {
+          const err = new Error("database unavailable");
+          err.code = "EDB";
+          throw err;
+        }
+        return [];
+      },
+    };
+
+    const report = reconcileStorage({ db: fakeDb, storage, apply: true });
+    assert.equal(report.removed.length, 0);
+    assert.ok(
+      report.failedRemovals.some((f) => f.name === "orphan.pdf" && f.code === "reference_check_failed")
+    );
+    assert.ok(fs.existsSync(path.join(uploads, "orphan.pdf")), "file kept on uncertainty");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
