@@ -73,6 +73,12 @@ function createApp(config = readConfig()) {
   // code. No cookies or ambient credentials are ever used, so CORS/CSRF is a
   // browser-read concern only (a cross-site <form> cannot send Authorization).
   app.disable("x-powered-by");
+  if (config.trustProxy) {
+    // Only a proxy on a trusted hop may supply the client address. With the
+    // default (false), req.ip is the socket address and X-Forwarded-For is
+    // ignored, so a direct client cannot pick its own rate-limit bucket.
+    app.set("trust proxy", config.trustProxy);
+  }
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -101,7 +107,22 @@ function createApp(config = readConfig()) {
     });
   }
 
-  app.use(express.json({ limit: "2mb" }));
+  // A cheap IP budget runs BEFORE any body parser. Without it, an
+  // unauthenticated client could force JSON parsing (including compressed
+  // bodies) on every request, before the authenticated per-key limiter ever
+  // runs. Health/readiness and static assets are deliberately outside /v1 and
+  // therefore unaffected by this limiter.
+  const preParseLimiter = createRateLimitMiddleware({
+    limiter: createLimiter({ max: config.preParseMax || 600 }),
+    identify: (req) => `ip:${req.ip || "unknown"}`,
+  });
+  app.use("/v1", preParseLimiter);
+
+  // `inflate: false` keeps compressed request bodies out of the JSON parser:
+  // the API contract is uncompressed JSON, and rejecting gzip removes the
+  // decompression-amplification path entirely. Clients that need compression
+  // should compress responses, not requests.
+  app.use(express.json({ limit: "2mb", inflate: false }));
   app.use(express.static(path.join(__dirname, "public")));
 
   // ---------------------------------------------------------- health --------
@@ -195,10 +216,6 @@ function createApp(config = readConfig()) {
 
   const identify = (req) =>
     req.auth && req.auth.keyId ? `key:${req.auth.keyId}` : `ip:${req.ip || "unknown"}`;
-  const ipLimiter = createRateLimitMiddleware({
-    limiter: createLimiter({ max: config.generalMax * 4 }),
-    identify: (req) => `ip:${req.ip || "unknown"}`,
-  });
   const generalLimiter = createRateLimitMiddleware({
     limiter: createLimiter({ max: config.generalMax }),
     identify,
@@ -267,7 +284,9 @@ function createApp(config = readConfig()) {
   }
   app.checkEmbeddingSpace = checkEmbeddingSpace;
 
-  app.use("/v1", ipLimiter, auth, generalLimiter);
+  // Authentication and the per-key limits run after the cheap pre-parse IP
+  // budget above, so only bounded work happens before a credential is checked.
+  app.use("/v1", auth, generalLimiter);
 
   // Resolve and authorize the request's container against the authenticated
   // tenant. Returns the container tag, or null after sending 400/403.

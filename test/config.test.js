@@ -17,6 +17,8 @@ test("server config defaults are safe", () => {
   assert.equal(c.devContainer, "dev");
   assert.equal(c.generalMax, 120);
   assert.equal(c.expensiveMax, 30);
+  assert.equal(c.preParseMax, 600);
+  assert.equal(c.trustProxy, false);
   assert.deepEqual(c.corsOrigins, []);
 });
 
@@ -27,6 +29,8 @@ test("explicit valid values are used and parsed as numbers", () => {
     AUTH_MODE: "dev",
     RATE_LIMIT_PER_MIN: "10",
     RATE_LIMIT_EXPENSIVE_PER_MIN: "5",
+    PRE_PARSE_RATE_LIMIT_PER_MIN: "60",
+    TRUST_PROXY: "loopback",
     CORS_ORIGINS: "https://a.example.com, http://localhost:3000",
   });
   assert.equal(c.host, "0.0.0.0");
@@ -34,7 +38,18 @@ test("explicit valid values are used and parsed as numbers", () => {
   assert.equal(c.authMode, "dev");
   assert.equal(c.generalMax, 10);
   assert.equal(c.expensiveMax, 5);
+  assert.equal(c.preParseMax, 60);
+  assert.equal(c.trustProxy, "loopback");
   assert.deepEqual(c.corsOrigins, ["https://a.example.com", "http://localhost:3000"]);
+});
+
+test("TRUST_PROXY accepts only explicit trusted hops", () => {
+  assert.equal(readServerConfig({ TRUST_PROXY: "false" }).trustProxy, false);
+  assert.equal(readServerConfig({ TRUST_PROXY: " loopback " }).trustProxy, "loopback");
+  assert.deepEqual(readServerConfig({ TRUST_PROXY: "loopback,linklocal" }).trustProxy, [
+    "loopback",
+    "linklocal",
+  ]);
 });
 
 test("invalid server config fails fast with the variable named", () => {
@@ -46,6 +61,11 @@ test("invalid server config fails fast with the variable named", () => {
     [{ PORT: "6767.5" }, /PORT/],
     [{ RATE_LIMIT_PER_MIN: "-1" }, /RATE_LIMIT_PER_MIN/],
     [{ RATE_LIMIT_EXPENSIVE_PER_MIN: "many" }, /RATE_LIMIT_EXPENSIVE_PER_MIN/],
+    [{ PRE_PARSE_RATE_LIMIT_PER_MIN: "many" }, /PRE_PARSE_RATE_LIMIT_PER_MIN/],
+    [{ PRE_PARSE_RATE_LIMIT_PER_MIN: "0" }, /PRE_PARSE_RATE_LIMIT_PER_MIN/],
+    [{ TRUST_PROXY: "true" }, /TRUST_PROXY/],
+    [{ TRUST_PROXY: "*" }, /TRUST_PROXY/],
+    [{ TRUST_PROXY: "loopback,0.0.0.0/0" }, /TRUST_PROXY/],
     [{ HOST: "http://x" }, /HOST/],
     [{ HOST: "a b" }, /HOST/],
     [{ HOST: "host/path" }, /HOST/],
