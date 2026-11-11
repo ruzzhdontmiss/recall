@@ -22,6 +22,8 @@
     "embeddings:reindex": "node scripts/backfill-embeddings.js",
     "embeddings:reset": "node scripts/reset-embeddings.js",
     "storage:reconcile": "node scripts/reconcile-storage.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
     "recall": "node scripts/recall-cli.js",
     "smoke": "node scripts/smoke.js",
     "smoke:matrix": "node scripts/smoke-matrix.js"

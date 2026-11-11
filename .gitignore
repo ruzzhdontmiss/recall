@@ -25,6 +25,7 @@ store.json
 logs/
 tmp/
 uploads/
+backups/
 .cache/
 models/
 coverage/
