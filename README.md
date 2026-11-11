@@ -747,11 +747,20 @@ SMOKE_SKIP_DENSE=1 npm run smoke:matrix   # skip the scenarios that load the loc
   mount a persistent volume for it (or point it elsewhere) to avoid re-downloading the model on
   every start. `EMBEDDINGS_OFFLINE=true` prevents network fetches; use it with
   `EMBEDDINGS_LOCAL_MODEL_PATH` for an air-gapped install.
-- **Platform verification.** The test suite is verified locally on macOS (darwin-arm64, Node
-  26.13). The container image is built and exercised on the host architecture in the release
-  verification; the CI workflow targets `ubuntu-latest` (linux/amd64) on Node 22 and 24. Do not
-  infer x86_64 verification from a local arm64 build — check the recorded CI/container result
-  for the platform you intend to deploy.
+- **Platform verification.** Recorded for the private-beta release candidate:
+  - macOS (darwin-arm64, Node 26.13): `npm ci`, the full suite, all evaluations, the smoke matrix
+    and the backup/restore drill.
+  - `linux/arm64` container (Node 22.23.3, non-root uid/gid 1000): full suite 252/252, smoke
+    20/20, local ONNX model returning `ranking: hybrid` (`dense: true`), loopback-only publish,
+    persistence across restart, `SIGTERM` exit 0.
+  - `linux/amd64` container (same image definition, built with `--platform linux/amd64` on an
+    arm64 host and therefore executed under emulation): full suite 252/252, smoke 20/20,
+    `better-sqlite3` and the local ONNX model working (`ranking: hybrid`, `dense: true`),
+    loopback-only publish, `SIGTERM` exit 0. Emulation is not the same as native x86_64
+    hardware; run the CI workflow (which targets `ubuntu-latest`, i.e. linux/amd64, on Node 22
+    and 24) or a real x86_64 host before relying on that platform.
+  - The CI workflow is configured but was not executed in this environment; do not treat the
+    local results above as a CI pass.
 
 
 The document suite (`test/documents.test.js`, `test/rank-chunks.test.js`) covers happy-path
@@ -844,6 +853,13 @@ storage probe fails) rather than as silent corruption.
 **Do not run more than one replica.** Correctness depends on in-process state (see
 [Limitations](#limitations)): the SQLite backend keeps an in-memory mirror and the
 rate limiter is per-process.
+
+Recorded for the private-beta release candidate: `docker compose config` exits 0; `up --build`
+starts the container with the port published on `127.0.0.1` only; `/healthz` and `/readyz`
+return 200; `npm run smoke` passes 20/20; the local dense provider loads
+(`ranking: hybrid`, `dense: true`); data survives stop/start (the same memory is returned); and
+`docker stop` exits 0. `AUTH_MODE=dev` is refused under the image's production default, and an
+unauthenticated `/v1` request returns `401`.
 
 ### Backup and restore
 
