@@ -25,13 +25,18 @@
     "backup": "node scripts/backup.js",
     "restore": "node scripts/restore.js",
     "recall": "node scripts/recall-cli.js",
+    "mcp": "node scripts/mcp-server.js",
+    "mcp:setup": "node scripts/setup-mcp.js",
+    "mcp:doctor": "node scripts/mcp-doctor.js",
     "smoke": "node scripts/smoke.js",
     "smoke:matrix": "node scripts/smoke-matrix.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "better-sqlite3": "^13.0.3",
     "express": "^4.19.2",
-    "unpdf": "^1.9.0"
+    "unpdf": "^1.9.0",
+    "zod": "4.6.7"
   }
 }
