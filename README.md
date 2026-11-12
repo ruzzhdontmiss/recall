@@ -57,7 +57,7 @@ lib/db.js                 compatibility shim → lib/storage
 lib/storage/index.js      backend selection + facade (STORAGE_BACKEND)
 lib/storage/sqlite.js     SQLite backend (better-sqlite3, WAL, transactions, indexes)
 lib/storage/json.js       legacy JSON backend (kept for rollback)
-lib/storage/migrations/   explicit SQL schema migrations (001 storage, 002 auth, 003 documents)
+lib/storage/migrations/   explicit SQL schema migrations (001 storage → 004 memory metadata)
 lib/storage/vectors.js    embedding encode/decode + validation
 lib/backup.js             consistent SQLite/JSON backup, manifest verification, fresh-target restore
 lib/documents/            upload pipeline: storage, extract (txt/md/pdf), pdf-worker, chunk, ingest
@@ -66,9 +66,12 @@ lib/extract/              openai / anthropic / gemini structured extractors + re
 lib/embeddings/           xenova (default) / openai / gemini / tfidf
 lib/search.js             hybrid ranking over stored vectors
 lib/tfidf.js              TF-IDF fallback scorer
+lib/memory-service.js     validation, exact dedupe, insert and supersession for agent memories
+lib/mcp/                  stdio MCP adapter: config, project resolution, HTTP client, file guard, tools
 public/                   vanilla HTML/CSS/JS dashboard (API-key field + authenticated calls)
-scripts/                  key CLI, migrations, backup/restore, evaluation scripts, smoke test + matrix
-test/                     node:test regression suite
+scripts/                  key CLI, MCP server/setup/doctor, migrations, backup/restore,
+                          evaluation scripts, smoke test + matrix
+test/                     node:test regression suite, including real stdio MCP clients
 Dockerfile / docker-compose.yml / .github/workflows/ci.yml   deployment + CI
 ```
 
@@ -442,6 +445,118 @@ curl -X POST localhost:6767/v1/add -H "Authorization: Bearer $KEY" -H "Content-T
 curl -H "Authorization: Bearer $KEY" "localhost:6767/v1/profile?containerTag=user_123"
 # -> static facts show Lisbon only; GET /v1/memories shows Berlin marked "superseded"
 ```
+
+## Local agent memory (MCP)
+
+Recall can be the **shared, local, long-term memory for coding agents** — Claude Code,
+OpenAI Codex, Cursor and any other MCP-compatible client. Every agent reads and writes the
+same SQLite store through one stdio adapter per client; there is no per-agent copy, no hosted
+service and no public port.
+
+```text
+Claude Code ─┐
+Codex ───────┼─ stdio MCP process ── authenticated HTTP ── Recall backend ── SQLite
+Cursor ──────┘     (one per client)        (127.0.0.1)        (one process)
+```
+
+The adapter does not open the database itself. It calls the existing authenticated REST API,
+so exactly one process owns SQLite and initializes the embedding model, and the existing
+API-key/container authorization remains the only access boundary.
+
+### Quick start
+
+```bash
+# 1. Start the backend (leave it running)
+npm run dev
+
+# 2. Create the 0600 key file if missing and show the exact client changes
+npm run mcp:setup            # add --dry-run to preview, --yes to apply
+                             # writes .mcp.json and .cursor/mcp.json (never overwrites)
+
+# 3. Verify backend, key, project and tool catalog (never prints the secret)
+npm run mcp:doctor
+```
+
+`npm run mcp:setup` never puts the API key in a client config. It writes the key to
+`~/.recall/mcp.key` (mode `0600`) and points clients at that path with
+`RECALL_API_KEY_FILE`. It never overwrites an existing `recall` entry, and it only edits the
+global Codex config when you pass `--write-codex` (confirming first unless `--yes`). Full
+client-by-client setup,
+Codex TOML and troubleshooting: [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md). The Codex snippet
+includes `default_tools_approval_mode = "approve"` because headless `codex exec` runs with
+approval policy `never` and otherwise denies non-read-only MCP tools.
+
+### Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `recall_search` | Hybrid retrieval over one project's memories (`memories` default, or `hybrid`/`documents`) |
+| `recall_remember` | Save one durable, classified memory; exact normalized duplicates are deduplicated |
+| `recall_get_memory` | Fetch one memory by exact id with revision metadata |
+| `recall_update_memory` | Update metadata in place, or supersede content with a new revision |
+| `recall_forget` | Soft-delete one exact memory id — no query-based or bulk deletion |
+| `recall_list_projects` | List the project namespaces owned by the API key |
+| `recall_add_document` | Ingest `.txt`/`.md`/`.pdf` from an explicitly allowed local path |
+
+A `project` maps to the existing container tag. Resolution order: explicit argument →
+`RECALL_PROJECT` → nearest `.recall-project` file → git root basename → cwd basename. Searches
+are always scoped to exactly one container, so projects do not leak into each other.
+
+### Memory policy
+
+The adapter ships an MCP `instructions` block and copyable agent rules
+([`docs/AGENT_MEMORY.md`](docs/AGENT_MEMORY.md),
+[`docs/agent-instructions/`](docs/agent-instructions/)): search before substantial work; save
+concise verified decisions, implementation results, bug resolutions, task status and known
+limitations; revise with `recall_update_memory` instead of contradicting; never store
+credentials, entire files or raw logs; and only claim a save when the tool result confirms it.
+
+### Safety boundaries
+
+- **One shared store, one writer.** MCP clients never open SQLite; during normal operation the
+  backend owns the database and they talk to it over loopback. `RECALL_URL` must be loopback
+  unless `RECALL_ALLOW_REMOTE=1` is explicitly set for a TLS-fronted deployment.
+- **Keys stay out of configs.** `RECALL_API_KEY` or a `0600` key file is read at startup and
+  never echoed in tool results or logs. Diagnostics go to stderr; stdout carries only JSON-RPC.
+- **Project isolation.** A key can only use containers its tenant owns (`403` otherwise).
+- **Revision history, not destructive edits.** A content update creates a new row and marks
+  the old one `superseded`; `forget` is a soft delete of one exact id.
+- **Bounded file access.** `recall_add_document` resolves symlinks, requires a regular file
+  inside `RECALL_MCP_ALLOWED_ROOTS` (default: the project root), checks magic bytes, and
+  accepts only `.txt`, `.md` and `.pdf` under `MAX_UPLOAD_BYTES`.
+
+### Additive REST routes
+
+The adapter reuses `POST /v1/add`, `GET /v1/search`, `GET /v1/containers`,
+`DELETE /v1/memories/:id` and `POST /v1/documents/upload`. Three routes back the new revision
+semantics, and one describes the adapter:
+
+```bash
+# Create one classified memory (201 new, 200 exact duplicate)
+curl -X POST localhost:6767/v1/memories -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"containerTag":"recall","content":"Decision: …","category":"architecture_decision","importance":"high","source":"claude-code"}'
+
+# Fetch one memory (includes category/importance/source/updatedAt/effectiveStatus)
+curl -H "Authorization: Bearer $KEY" "localhost:6767/v1/memories/<id>?containerTag=recall"
+
+# Metadata-only update, or a content revision (returns supersededId when content changes)
+curl -X PATCH localhost:6767/v1/memories/<id> -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -d '{"containerTag":"recall","importance":"medium"}'
+
+# Adapter availability, tool catalog, owned projects, latest MCP-originated write
+curl -H "Authorization: Bearer $KEY" localhost:6767/v1/integrations
+```
+
+`category` is one of `project_context`, `architecture_decision`, `implementation`,
+`bug_and_resolution`, `task_status`, `known_limitation`, `user_preference`, `note`;
+`importance` is `low`, `medium` or `high`. These columns are nullable, so memories written by
+the original extraction pipeline keep working unchanged (migration
+`004_memory_metadata.sql`, additive only).
+
+The dashboard shows an **agent integration** card driven by `/v1/integrations`. It reports
+adapter availability, not live connections: stdio sessions belong to each client process, so
+the server cannot truthfully claim an agent is connected.
 
 ## Storage
 
@@ -973,6 +1088,11 @@ Recall is a single-node, self-hosted engine. Known limits, stated honestly:
 - **Local/offline trust model.** Authentication and tenant isolation are enforced, but the app
   is intended to run on a trusted host behind your own network controls. Serve it over TLS and
   keep it off the public internet unless you have deliberately reviewed the deployment.
+- **Agent memory over MCP is stdio-only and single-user.** Each client launches its own adapter
+  process; there is no HTTP MCP transport, no server-side registry of connected agents, and no
+  implicit cross-project ("global") namespace. Deduplication is exact normalized text, not
+  semantic merging, and hosted embedding/extraction providers are not exercised by the offline
+  test path. See [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md) for the precise boundaries.
 - **`npm audit` dependencies.** At the private-beta release candidate, `npm audit` reported
   **0 vulnerabilities** after updating `body-parser` from `1.20.8` to `1.20.9` (GHSA-27r3-jxmh-p828)
   and `qs` from `6.16.0` to `6.16.2` (GHSA-6pq8-jhm2-2vcw). Re-run both `npm audit` and
@@ -1000,7 +1120,9 @@ Product-oriented next steps, roughly in order:
 - **File ingestion** — shipped for `.txt` / `.md` / `.pdf` (upload → extract → chunk → embed →
   search, with attribution). Next: more formats and OCR for scanned PDFs.
 - **Connectors** — pull from Gmail, Drive, Notion, etc. as content sources.
-- **MCP server / SDKs** — expose Recall to agents (Claude Desktop, editors) as a memory tool.
+- **MCP server / SDKs** — *done*: a local stdio adapter exposes seven `recall_*` tools to
+  Claude Code, Codex, Cursor and other MCP clients over the existing authenticated API. Next:
+  packaged client installers and an optional Streamable HTTP transport for deliberate remote use.
 - **Shared, multi-process deployment** — a distributed rate limiter and a stateless read path
   so more than one process can serve the same database.
 
@@ -1015,5 +1137,7 @@ calls have not been performed** in this environment. The release branch includes
 retrieval-quality work (hybrid reranking, `minScore`, boundary-aligned chunks) and the
 dependency/parser/reconciliation hardening. Search reports how it actually ranked (`ranking`:
 `hybrid` | `dense` | `lexical` | `none`) so a degraded fallback is never presented as semantic
-search. Single-instance only. It is a focused engineering project, **not** a production-hardened,
+search. The local MCP adapter adds a shared agent-memory layer for Claude Code, Codex, Cursor
+and other clients, verified end-to-end with real stdio processes and a real backend. Single-
+instance only. It is a focused engineering project, **not** a production-hardened,
 horizontally-scaled service — see [Limitations](#limitations) before exposing it.

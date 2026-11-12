@@ -20,6 +20,11 @@ store.json
 .env.*
 !.env.example
 
+# Machine-local MCP client configs written by `npm run mcp:setup` (they contain
+# absolute paths and a key-file path, not a secret, but are not shareable).
+.mcp.json
+.cursor/mcp.json
+
 # Logs, temporary files, uploads and caches
 *.log
 logs/

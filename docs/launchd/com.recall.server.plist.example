@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Optional macOS login item for the Recall backend.
+
+  1. Replace every /Users/YOUR_USER/projects/recall path and the node path.
+  2. Keep HOST=127.0.0.1: this service is local-only.
+  3. Save as ~/Library/LaunchAgents/com.recall.server.plist
+  4. Load it:
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.recall.server.plist
+     Unload it:
+       launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.recall.server.plist
+
+  Do not add RECALL_API_KEY here. The MCP clients read the 0600 key file.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.recall.server</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/YOUR_USER/.nvm/versions/node/v22.14.0/bin/node</string>
+    <string>/Users/YOUR_USER/projects/recall/server.js</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/YOUR_USER/projects/recall</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DATA_DIR</key>
+    <string>/Users/YOUR_USER/projects/recall/data</string>
+    <key>HOST</key>
+    <string>127.0.0.1</string>
+    <key>PORT</key>
+    <string>6767</string>
+    <key>AUTH_MODE</key>
+    <string>required</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/Users/YOUR_USER/Library/Logs/recall.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/YOUR_USER/Library/Logs/recall.err.log</string>
+</dict>
+</plist>

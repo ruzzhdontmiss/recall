@@ -1,0 +1,31 @@
+---
+description: Recall shared project memory
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Recall memory rules
+
+Recall is this project's shared long-term memory, exposed through the
+`recall_*` MCP tools and shared with other local agents.
+
+- Before substantial work, call `recall_search` scoped to this project and use
+  the returned architecture decisions, status, blockers and preferences.
+  Verify critical claims against the repository.
+- Search again when you hit a prior architectural decision, a known bug, or
+  context that may live in another agent's session.
+- After meaningful work, call `recall_remember` with one concise durable fact
+  and a category: `project_context`, `architecture_decision`, `implementation`,
+  `bug_and_resolution`, `task_status`, `known_limitation`, `user_preference` or
+  `note`.
+- Include file paths, commit references and exact verification status when
+  relevant. Record why, not just what.
+- Do not store secrets, tokens, private keys, customer data, entire files, raw
+  logs, routine commands or unverified success claims.
+- When information changes, search for the old memory and use
+  `recall_update_memory` so the old revision is superseded rather than
+  contradicted.
+- Only say a memory was saved when the tool result confirms it. Use
+  `recall_forget` only with an exact memory id.
+
+See `docs/AGENT_MEMORY.md` for the full policy and `docs/MCP_SETUP.md` for setup.
