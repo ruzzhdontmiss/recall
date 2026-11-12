@@ -24,6 +24,8 @@ const {
   rankingMode,
 } = require("./lib/search");
 const { ingestUpload } = require("./lib/documents/ingest");
+const memoryService = require("./lib/memory-service");
+const { MCP_TOOLS } = require("./lib/mcp/catalog");
 const fileStore = require("./lib/documents/storage");
 const { shutdownPdfWorkers } = require("./lib/documents/pdf");
 const { readConfig: readDocConfig } = require("./lib/documents/config");
@@ -228,6 +230,9 @@ function createApp(config = readConfig()) {
   // is charged to the expensive budget only then.
   const expensiveIfQuery = (req, res, next) =>
     req.query && req.query.q ? expensiveLimiter(req, res, next) : next();
+  // A memory revision embeds new content; a metadata-only patch does not.
+  const expensiveIfContent = (req, res, next) =>
+    req.body && req.body.content !== undefined ? expensiveLimiter(req, res, next) : next();
 
   const docConfig = readDocConfig();
   // Raw-body uploads only: the global JSON parser ignores these content types,
@@ -448,7 +453,12 @@ function createApp(config = readConfig()) {
         // input).
         const chunks = db.listChunks(tag);
         const docById = new Map(docs.map((d) => [d.id, d]));
-        const plainDocs = docs.filter((d) => d.status !== "failed" && !d.chunkCount);
+        // `source: "mcp"` documents are provenance wrappers for agent memories:
+        // returning them would duplicate the memory hit and could surface an old
+        // revision after an update. Only the memory rows are user-visible.
+        const plainDocs = docs.filter(
+          (d) => d.status !== "failed" && !d.chunkCount && d.source !== "mcp"
+        );
         if (mode === "documents") {
           results = await searchDocumentsWithChunks({
             q,
@@ -555,12 +565,133 @@ function createApp(config = readConfig()) {
     res.json({ ok: true });
   });
 
+  // POST /v1/memories — create one classified agent memory (MCP remember).
+  // Reuses the existing document+memory persistence, adds exact-text dedupe and
+  // returns whether a new row was created.
+  app.post(
+    "/v1/memories",
+    expensiveLimiter,
+    asyncRoute(async (req, res) => {
+      const validation = memoryService.validateCreate(req.body || {});
+      if (!validation.ok) {
+        return res.status(validation.status).json({ error: validation.error });
+      }
+      const tag = resolveTag(req, res, { claim: true });
+      if (!tag) return;
+
+      const now = new Date();
+      const duplicate = memoryService.findDuplicate(db, tag, validation.value.content, now);
+      if (duplicate) {
+        return res.status(200).json({
+          memory: db.publicMemory(duplicate),
+          memoryId: duplicate.id,
+          created: false,
+          duplicate: true,
+          containerTag: tag,
+        });
+      }
+
+      const vectors = await embedIngestTexts([validation.value.content]);
+      const embedding = vectors ? vectors[0] || null : null;
+      const memory = memoryService.insertMemoryRecord({
+        db,
+        containerTag: tag,
+        content: validation.value.content,
+        category: validation.value.category,
+        importance: validation.value.importance,
+        source: validation.value.source,
+        embedding,
+        now,
+      });
+
+      res.status(201).json({
+        memory: db.publicMemory(memory),
+        memoryId: memory.id,
+        created: true,
+        duplicate: false,
+        containerTag: tag,
+      });
+    })
+  );
+
+  // GET /v1/memories/:id — one memory with revision metadata.
+  app.get("/v1/memories/:id", (req, res) => {
+    if (!isValidId(req.params.id)) return res.status(400).json({ error: "invalid id" });
+    const tag = resolveTag(req, res, { claim: false });
+    if (!tag) return;
+    const mem = db.getMemory(req.params.id, tag);
+    if (!mem) return res.status(404).json({ error: "not found" });
+    res.json({
+      memory: { ...db.publicMemory(mem), effectiveStatus: effectiveStatus(mem, new Date()) },
+      containerTag: tag,
+    });
+  });
+
+  // PATCH /v1/memories/:id — metadata in place, or a new revision on content
+  // change. The previous row is superseded (history preserved), never deleted.
+  app.patch(
+    "/v1/memories/:id",
+    expensiveIfContent,
+    asyncRoute(async (req, res) => {
+      if (!isValidId(req.params.id)) return res.status(400).json({ error: "invalid id" });
+      const validation = memoryService.validateUpdate(req.body || {});
+      if (!validation.ok) {
+        return res.status(validation.status).json({ error: validation.error });
+      }
+      const tag = resolveTag(req, res, { claim: false });
+      if (!tag) return;
+
+      const existing = db.getMemory(req.params.id, tag);
+      if (!existing) return res.status(404).json({ error: "not found" });
+      if (existing.status === "forgotten") {
+        return res.status(409).json({ error: "memory is forgotten and cannot be updated" });
+      }
+      if (existing.status !== "active") {
+        return res
+          .status(409)
+          .json({ error: `memory is ${existing.status} and cannot be updated` });
+      }
+
+      let embedding = null;
+      const contentChanged =
+        validation.value.content !== undefined &&
+        memoryService.normalizeText(validation.value.content) !==
+          memoryService.normalizeText(existing.text);
+      if (contentChanged) {
+        const vectors = await embedIngestTexts([validation.value.content]);
+        embedding = vectors ? vectors[0] || null : null;
+      }
+
+      const result = memoryService.updateMemoryRecord({
+        db,
+        containerTag: tag,
+        id: req.params.id,
+        changes: validation.value,
+        embedding,
+      });
+      if (result.error) {
+        return res.status(result.error.status).json({ error: result.error.error });
+      }
+      res.json({
+        memory: db.publicMemory(result.memory),
+        memoryId: result.memory.id,
+        updated: true,
+        contentChanged: result.contentChanged,
+        supersededId: result.supersededId,
+        containerTag: tag,
+      });
+    })
+  );
+
   // ---------------------------------------------------------- documents ---
   app.get("/v1/documents", (req, res) => {
     const tag = resolveTag(req, res, { claim: false });
     if (!tag) return;
     const docs = db
       .listDocuments(tag)
+      // MCP memories are backed by provenance documents. They are internal
+      // wrappers, not user uploads; the memory list is the visible surface.
+      .filter((d) => d.source !== "mcp")
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .map(db.publicDocument);
     res.json({ containerTag: tag, documents: docs });
@@ -620,6 +751,48 @@ function createApp(config = readConfig()) {
       keyId: req.auth.keyId,
       containerTag: req.auth.defaultContainer,
       authMode: config.authMode,
+    });
+  });
+
+  // -------------------------------------------------------- integrations ---
+  // Read-only description of the local MCP adapter. This reports what is
+  // actually known: the tool catalog, the tenant's project namespaces, and the
+  // latest MCP-originated write. It deliberately does NOT claim to detect
+  // connected agents — stdio MCP sessions are owned by each client process.
+  app.get("/v1/integrations", (req, res) => {
+    const projects = db.listContainers(req.auth.tenantId).map((c) => c.containerTag);
+    let lastMemoryOperation = null;
+    for (const project of projects) {
+      for (const mem of db.listMemories(project)) {
+        if (mem.extractedBy !== "mcp") continue;
+        const at = mem.updatedAt || mem.createdAt;
+        if (!lastMemoryOperation || new Date(at) > new Date(lastMemoryOperation.at)) {
+          lastMemoryOperation = {
+            at,
+            memoryId: mem.id,
+            project,
+            category: mem.category ?? null,
+            source: mem.source ?? null,
+            status: mem.status,
+          };
+        }
+      }
+    }
+    res.json({
+      mcp: {
+        transport: "stdio",
+        server: "scripts/mcp-server.js",
+        command: "npm run mcp",
+        status: "available",
+        tools: MCP_TOOLS.map((t) => t.name),
+        toolDetails: MCP_TOOLS,
+        // There is no server-side session registry for stdio clients; saying
+        // "connected" would be a fabricated signal.
+        connectedAgentsDetected: false,
+      },
+      projects,
+      lastMemoryOperation,
+      sharedStore: { backend: db.backend, path: path.basename(db.file) },
     });
   });
 

@@ -60,6 +60,12 @@ const ALLOWED_RESULT_KEYS = new Set([
   "text",
   "createdAt",
   "memoryType",
+  // Additive agent-memory metadata (nullable for extraction-pipeline rows).
+  "category",
+  "importance",
+  "memorySource",
+  "updatedAt",
+  "supersedes",
   "documentId",
   "chunkIndex",
   "page",

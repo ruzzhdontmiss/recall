@@ -183,7 +183,12 @@ test("migrations are applied once, in order, and are idempotent", (t) => {
     .prepare("SELECT version FROM schema_migrations ORDER BY version")
     .all()
     .map((r) => r.version);
-  assert.deepEqual(versions, ["001_init.sql", "002_auth.sql", "003_documents.sql"]);
+  assert.deepEqual(versions, [
+    "001_init.sql",
+    "002_auth.sql",
+    "003_documents.sql",
+    "004_memory_metadata.sql",
+  ]);
 
   const tables = store.db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -200,6 +205,16 @@ test("migrations are applied once, in order, and are idempotent", (t) => {
     .map((r) => r.name);
   for (const col of ["content_hash", "storage_key", "chunk_count", "previous_document_id"]) {
     assert.ok(docCols.includes(col), `documents.${col} must exist`);
+  }
+
+  // 004 is additive: agent-memory attribution/classification columns exist and
+  // are nullable, so extraction-pipeline rows need no backfill.
+  const memCols = store.db
+    .prepare("PRAGMA table_info(memories)")
+    .all()
+    .map((r) => r.name);
+  for (const col of ["category", "importance", "source", "updated_at"]) {
+    assert.ok(memCols.includes(col), `memories.${col} must exist`);
   }
 
   // Re-opening must not re-run migrations (idempotent) or throw on existing tables.
@@ -300,7 +315,12 @@ test("003 upgrades a pre-existing Phase-3 database without touching old rows", (
     .prepare("SELECT version FROM schema_migrations ORDER BY version")
     .all()
     .map((r) => r.version);
-  assert.deepEqual(versions, ["001_init.sql", "002_auth.sql", "003_documents.sql"]);
+  assert.deepEqual(versions, [
+    "001_init.sql",
+    "002_auth.sql",
+    "003_documents.sql",
+    "004_memory_metadata.sql",
+  ]);
 });
 
 test("supersedeSlot writes through so supersession survives reopen", (t) => {
