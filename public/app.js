@@ -28,6 +28,8 @@ const dynamicEmpty = document.getElementById("dynamicEmpty");
 const memoryList = document.getElementById("memoryList");
 const docFeed = document.getElementById("docFeed");
 const docDetail = document.getElementById("docDetail");
+const mcpStatus = document.getElementById("mcpStatus");
+const mcpDetails = document.getElementById("mcpDetails");
 
 function apiKey() {
   return (apiKeyInput.value || localStorage.getItem(KEY_STORAGE) || "").trim();
@@ -100,6 +102,38 @@ async function refreshContainers() {
 async function refreshWhoami() {
   const me = await api("/v1/whoami");
   if (!tagInput.value) tagInput.placeholder = `default: ${me.containerTag}`;
+}
+
+async function refreshIntegrations() {
+  try {
+    const data = await api("/v1/integrations");
+    mcpStatus.className = "badge badge--ready";
+    mcpStatus.textContent = "adapter available";
+
+    const tools = data.mcp.tools.map((t) => `<code>${escapeHtml(t)}</code>`).join(" ");
+    const projects = data.projects.length
+      ? data.projects.map((p) => `<code>${escapeHtml(p)}</code>`).join(" ")
+      : `<span class="empty-hint">none yet</span>`;
+    const last = data.lastMemoryOperation
+      ? `<span class="meta-inline">${escapeHtml(data.lastMemoryOperation.at)} · ${escapeHtml(
+          data.lastMemoryOperation.project
+        )} · ${escapeHtml(data.lastMemoryOperation.category || "uncategorized")}${
+          data.lastMemoryOperation.source ? ` · ${escapeHtml(data.lastMemoryOperation.source)}` : ""
+        }</span>`
+      : `<span class="empty-hint">no MCP memory written yet</span>`;
+
+    mcpDetails.innerHTML =
+      `<div class="integration-row"><span class="integration-label">tools</span><div>${tools}</div></div>` +
+      `<div class="integration-row"><span class="integration-label">project spaces</span><div>${projects}</div></div>` +
+      `<div class="integration-row"><span class="integration-label">last MCP write</span><div>${last}</div></div>` +
+      `<p class="pane-sub integration-note">${escapeHtml(
+        data.mcp.transport
+      )} transport · stdio sessions are launched per client, so this server cannot claim an agent is connected.</p>`;
+  } catch (e) {
+    mcpStatus.className = "badge badge--other";
+    mcpStatus.textContent = e.status === 401 ? "api key required" : "unavailable";
+    mcpDetails.innerHTML = `<p class="empty-hint">${escapeHtml(e.message)}</p>`;
+  }
 }
 
 async function refreshProfile() {
@@ -218,7 +252,14 @@ async function showDocument(id) {
 async function refreshAll() {
   setBanner("", "");
   try {
-    await Promise.all([refreshWhoami(), refreshContainers(), refreshProfile(), refreshMemories(), refreshDocs()]);
+    await Promise.all([
+      refreshWhoami(),
+      refreshContainers(),
+      refreshProfile(),
+      refreshMemories(),
+      refreshDocs(),
+      refreshIntegrations(),
+    ]);
   } catch (e) {
     if (e.status === 401) {
       setBanner("info", "enter a valid API key to continue");

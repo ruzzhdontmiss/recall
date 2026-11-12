@@ -69,6 +69,15 @@
         <ul id="searchResults" class="result-list"></ul>
       </div>
 
+      <div class="card integrations-card">
+        <h2 class="pane-title">agent integration <span id="mcpStatus" class="badge badge--other">checking…</span></h2>
+        <p class="pane-sub">local stdio MCP — one shared SQLite store for Claude Code, Codex, Cursor and other clients</p>
+        <div id="mcpDetails" class="integration-details"><p class="empty-hint">loading…</p></div>
+        <p class="pane-sub integration-help">
+          Backend: <code>npm run dev</code> · MCP per client: <code>npm run mcp</code> · Setup: <code>npm run mcp:setup</code>
+        </p>
+      </div>
+
       <div class="card memories-card">
         <h2 class="pane-title">memories</h2>
         <p class="pane-sub">everything stored in this space — inspect or forget</p>
