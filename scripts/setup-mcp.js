@@ -142,6 +142,9 @@ args = [${JSON.stringify(SERVER_PATH)}]
 env = { RECALL_PROJECT = ${JSON.stringify(project)}, RECALL_API_KEY_FILE = ${JSON.stringify(
     keyFile
   )}, RECALL_URL = ${JSON.stringify(url)} }
+# Codex gives optional MCP servers only about one second to finish the initial
+# tool list, which can omit a local Node server on a cold start. Require it.
+required = true
 # Headless \`codex exec\` runs with approval policy "never" and may deny
 # non-read-only MCP tools. Approve this local server's tools explicitly.
 default_tools_approval_mode = "approve"`;

@@ -158,10 +158,17 @@ Codex uses TOML, not JSON. Add to `~/.codex/config.toml` (or
 command = "/absolute/path/to/node"
 args = ["/absolute/path/to/recall/scripts/mcp-server.js"]
 env = { RECALL_PROJECT = "recall", RECALL_API_KEY_FILE = "/Users/you/.recall/mcp.key", RECALL_URL = "http://127.0.0.1:6767" }
+# Codex gives optional MCP servers only about one second to finish the initial
+# tool list, which can omit a local Node server on a cold start. Require it.
+required = true
 # Headless `codex exec` runs with approval policy "never" and may deny
 # non-read-only MCP tools. Approve this local server's tools explicitly.
 default_tools_approval_mode = "approve"
 ```
+
+`required = true` makes Codex wait for Recall's full startup instead of silently
+loading a session with no `recall_*` tools. The backend may still be down; the
+adapter starts regardless and returns an actionable tool error.
 
 `default_tools_approval_mode = "approve"` is what lets non-interactive Codex sessions
 call `recall_remember`, `recall_update_memory` and `recall_add_document`. Interactive
@@ -329,6 +336,7 @@ yourself. Keep `KeepAlive` conservative if you prefer manual control.
 | Client lists no tools | Use the absolute Node path, restart the client, and check its MCP logs. Cursor stdio entries need `"type": "stdio"`. |
 | Claude Code shows the server but no tools | Approve it in `/mcp`; check the backend is running and the key file is readable. |
 | Codex does not see it | Restart Codex; check `codex mcp list`; project `.codex/config.toml` only loads for trusted projects. |
+| Codex sometimes starts without `recall_*` tools | Add `required = true` to `[mcp_servers.recall]`; otherwise Codex may give an optional local server only ~1s to finish its initial tool list. |
 | Codex denies `recall_remember`/`recall_update_memory` with approval `never` | Add `default_tools_approval_mode = "approve"` to `[mcp_servers.recall]` (headless `codex exec` cannot answer prompts). |
 | `key file ... readable by group/others` | `chmod 600 ~/.recall/mcp.key`. |
 | Document upload rejected | Only `.txt`, `.md`, `.pdf` inside `RECALL_MCP_ALLOWED_ROOTS` (default: the project root: git root, or cwd outside a repo). |

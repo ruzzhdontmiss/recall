@@ -483,8 +483,10 @@ npm run mcp:doctor
 global Codex config when you pass `--write-codex` (confirming first unless `--yes`). Full
 client-by-client setup,
 Codex TOML and troubleshooting: [`docs/MCP_SETUP.md`](docs/MCP_SETUP.md). The Codex snippet
-includes `default_tools_approval_mode = "approve"` because headless `codex exec` runs with
-approval policy `never` and otherwise denies non-read-only MCP tools.
+sets `required = true` because Codex otherwise gives an optional local server only about a
+second to finish its initial tool list, and `default_tools_approval_mode = "approve"` because
+headless `codex exec` runs with approval policy `never` and otherwise denies non-read-only MCP
+tools.
 
 ### Tools
 
