@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recall — persistent, private memory for AI agents</title>
+<meta name="description" content="Recall is local-first, self-hosted memory for AI coding agents. One shared SQLite store over MCP for Claude Code, Codex, Cursor and any MCP client.">
+<meta name="theme-color" content="#06080a">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Recall — Your AI deserves a memory.">
+<meta property="og:description" content="Persistent, private memory for AI agents. Self-hosted, local-first and MCP-ready.">
+<meta property="og:url" content="{{SITE_URL}}/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Recall — Your AI deserves a memory.">
+<meta name="twitter:description" content="Persistent, private memory for AI agents. Self-hosted, local-first and MCP-ready.">
+<link rel="canonical" href="{{SITE_URL}}/">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/" aria-label="Recall home">
+      <span class="brand-mark" aria-hidden="true">◐</span>
+      <span>recall</span>
+      <small>v{{VERSION}}</small>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#features">Features</a>
+      <a href="/#install">Install</a>
+      <a href="/#agents">Agents</a>
+      <a href="/docs">Docs</a>
+      <a href="/security">Security</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn--ghost btn--sm" href="{{REPO_URL}}" rel="noopener">GitHub</a>
+      <a class="btn btn--primary btn--sm" href="#install">Install</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ------------------------------------------------------------- hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow"><span class="dot" aria-hidden="true"></span> Local-first · MCP-ready · v{{VERSION}}</div>
+        <h1>Your AI deserves a <span class="accent">memory.</span></h1>
+        <p class="hero-sub">Persistent, private memory for AI agents. Self-hosted, local-first and MCP-ready.</p>
+        <div class="hero-actions">
+          <a class="btn btn--primary" href="#install">
+            Install Recall
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn" href="/docs">Documentation</a>
+        </div>
+        <div class="hero-meta" aria-label="Supported platforms">
+          <span>macOS</span>
+          <span>Linux</span>
+          <span>Docker</span>
+          <span>Node 22+</span>
+          <span>No hosted backend</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="terminal">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>~/projects/recall</span></div>
+          <div class="terminal-body">
+            <div><span class="p">$</span> curl -fsSL {{INSTALL_URL}} | bash</div>
+            <div class="blank"></div>
+            <div><span class="c">→</span> verifying release checksum</div>
+            <div><span class="c">→</span> initializing SQLite + local embeddings</div>
+            <div><span class="c">→</span> generating a 0600 API key</div>
+            <div><span class="c">→</span> health check <span class="ok">ready</span></div>
+            <div class="blank"></div>
+            <div><span class="p">$</span> recall mcp setup</div>
+            <div><span class="c">→</span> wrote .mcp.json and .cursor/mcp.json</div>
+            <div><span class="c">→</span> 7 tools available over stdio</div>
+            <div class="blank"></div>
+            <div><span class="p">$</span> recall status</div>
+            <div><span class="ok">ready</span> <span class="c">·</span> 127.0.0.1:6767 <span class="c">·</span> sqlite <span class="c">·</span> 1 shared store</div>
+          </div>
+        </div>
+        <div class="memory-card memory-card--a">
+          <b>architecture_decision</b>
+          One SQLite store, one writer; MCP clients use the authenticated local API.
+          <span class="tag">recall</span>
+        </div>
+        <div class="memory-card memory-card--b">
+          <b>task_status</b>
+          Release candidate verified. 279 tests passing.
+          <span class="tag">implementation</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------- how it works -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">How it works</div>
+        <h2>Install once. Remember everywhere.</h2>
+        <p>Recall sits beside your agents as a local memory service. They read and write the same store through a small stdio MCP adapter.</p>
+      </div>
+      <div class="grid-4">
+        <div class="step reveal">
+          <div class="step-num">01</div>
+          <h3>Install Recall</h3>
+          <p>One verified release, one application directory, one persistent data directory.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">02</div>
+          <h3>Connect your agents</h3>
+          <p>Claude Code, Codex, Cursor or any MCP client launches the local adapter over stdio.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">03</div>
+          <h3>Save and retrieve</h3>
+          <p>Decisions, implementation notes, bugs, task status and preferences persist as structured memories.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">04</div>
+          <h3>Continue anywhere</h3>
+          <p>A fresh session retrieves context created by a different agent, without copying state.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ features -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">Features</div>
+        <h2>A real memory layer, not a chat log.</h2>
+        <p>Everything below is implemented in the existing Recall backend and exercised by its test suite.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8.5"/></svg></div>
+          <h3>Persistent memory</h3>
+          <p>Durable facts, decisions and task state survive process exits, restarts and new sessions.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></div>
+          <h3>Hybrid semantic search</h3>
+          <p>Dense embeddings plus lexical ranking, with a TF-IDF fallback when a dense provider is unavailable.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 7h8M8 12h8M8 17h5"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg></div>
+          <h3>MCP integration</h3>
+          <p>Seven tools over stdio: search, remember, get, update, forget, list projects and add documents.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9.5 9.5l5 5"/></svg></div>
+          <h3>Multi-agent support</h3>
+          <p>Claude Code, Codex, Cursor and other MCP clients share one SQLite-backed store.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h4M10 17h4"/></svg></div>
+          <h3>Document ingestion</h3>
+          <p>Upload <code>.txt</code>, <code>.md</code> and <code>.pdf</code> files, with chunking and source provenance.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3a7 7 0 0 1 7 7c0 3-2 4-2 7H7c0-3-2-4-2-7a7 7 0 0 1 7-7z"/><path d="M9 21h6"/></svg></div>
+          <h3>Local embeddings</h3>
+          <p>Xenova/ONNX runs on your machine. No OpenAI or Anthropic key is required for the baseline.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>
+          <h3>SQLite persistence</h3>
+          <p>One local database, additive migrations, and a JSON backend retained for rollback.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+          <h3>Self-hosting</h3>
+          <p>Run it as a local process or a Docker container. No VPS, public port or paid hosting required.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>Data ownership</h3>
+          <p>Your memories, uploads, keys and backups stay on your machine. The website never hosts user data.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- install -->
+  <section class="section" id="install">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">Installation</div>
+        <h2>One command. Verified release.</h2>
+        <p>The installer checks your platform, verifies the release checksum, initializes the database and generates a local API key. It never needs root and never deletes data.</p>
+      </div>
+
+      <div class="install-shell reveal" data-tabs>
+        <div class="tabs" role="tablist" aria-label="Installation methods">
+          <button class="tab" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true" tabindex="0">macOS</button>
+          <button class="tab" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
+          <button class="tab" role="tab" id="tab-docker" aria-controls="panel-docker" aria-selected="false" tabindex="-1">Docker</button>
+          <button class="tab" role="tab" id="tab-source" aria-controls="panel-source" aria-selected="false" tabindex="-1">From source</button>
+        </div>
+
+        <div class="tab-panel is-active" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
+          <p>Apple Silicon and Intel. Requires Node.js 22 or newer; the installer verifies it first.</p>
+          <div class="code-block">
+            <pre><code>curl -fsSL {{INSTALL_URL}} | bash</code></pre>
+            <button class="copy" type="button" aria-label="Copy macOS install command" data-copy="curl -fsSL {{INSTALL_URL}} | bash">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </button>
+          </div>
+          <div class="note"><span aria-hidden="true">◆</span><div><strong>Versioned asset.</strong> This command points at release v{{VERSION}}. Prefer to inspect first? Download the script and checksum from the <a href="{{REPO_URL}}/releases/tag/{{TAG}}">GitHub release</a>.</div></div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+          <p>Linux x86_64 and ARM64 where the native dependencies are available. Requires Node.js 22 or newer.</p>
+          <div class="code-block">
+            <pre><code>curl -fsSL {{INSTALL_URL}} | bash</code></pre>
+            <button class="copy" type="button" aria-label="Copy Linux install command" data-copy="curl -fsSL {{INSTALL_URL}} | bash">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </button>
+          </div>
+          <div class="note"><span aria-hidden="true">◆</span><div>Prefer containers? Use the Docker tab. The local installer is the easiest route for a single developer machine.</div></div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-docker" aria-labelledby="tab-docker" hidden>
+          <p>Persistent volumes for the database, uploads and model cache. Bound to loopback by default, running as a non-root user.</p>
+          <div class="code-block">
+            <pre><code>git clone {{REPO_URL}}.git
+cd recall
+cp .env.example .env
+docker compose up --build</code></pre>
+            <button class="copy" type="button" aria-label="Copy Docker install command" data-copy="git clone {{REPO_URL}}.git
+cd recall
+cp .env.example .env
+docker compose up --build">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </button>
+          </div>
+          <div class="note"><span aria-hidden="true">◆</span><div>The Compose file publishes <code>127.0.0.1:6767</code> only. Do not bind it to <code>0.0.0.0</code> without an authenticated TLS proxy.</div></div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-source" aria-labelledby="tab-source" hidden>
+          <p>For contributors and development. Uses the same runtime as the released bundle.</p>
+          <div class="code-block">
+            <pre><code>git clone {{REPO_URL}}.git
+cd recall
+npm ci
+npm run dev</code></pre>
+            <button class="copy" type="button" aria-label="Copy source install command" data-copy="git clone {{REPO_URL}}.git
+cd recall
+npm ci
+npm run dev">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:18px">
+        <div class="card reveal">
+          <h3>What the installer does</h3>
+          <p>Detects OS/architecture, checks Node and disk, downloads a versioned bundle, verifies SHA-256, extracts into <code>~/.recall/app/&lt;version&gt;</code> and links <code>recall</code> into <code>~/.local/bin</code>.</p>
+        </div>
+        <div class="card reveal">
+          <h3>What it preserves</h3>
+          <p>Data lives in <code>~/.recall/data</code>, the key in <code>~/.recall/mcp.key</code> (mode 0600), and backups in <code>~/.recall/backups</code>. Updates never overwrite them.</p>
+        </div>
+        <div class="card reveal">
+          <h3>What it does not do</h3>
+          <p>No root, no public port, no hosted account, no telemetry. It does not modify a client's MCP config unless you run <code>recall mcp setup</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- agents -->
+  <section class="section" id="agents">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">Agent integrations</div>
+        <h2>One memory store. Every agent.</h2>
+        <p>Each client launches its own stdio adapter. The adapter authenticates to the local Recall API; it never opens SQLite directly.</p>
+      </div>
+
+      <div class="agent-grid">
+        <article class="card agent-card reveal">
+          <div class="agent-head"><h3>Claude Code</h3><span class="badge badge--accent">project scope</span></div>
+          <p>Create <code>.mcp.json</code> in the project root, then approve the server with <code>/mcp</code>.</p>
+          <div class="code-block">
+            <pre><code>{
+  "mcpServers": {
+    "recall": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/recall/scripts/mcp-server.js"],
+      "env": {
+        "RECALL_PROJECT": "recall",
+        "RECALL_API_KEY_FILE": "/Users/you/.recall/mcp.key",
+        "RECALL_URL": "http://127.0.0.1:6767"
+      }
+    }
+  }
+}</code></pre>
+            <button class="copy" type="button" aria-label="Copy Claude Code configuration" data-copy='{
+  "mcpServers": {
+    "recall": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/recall/scripts/mcp-server.js"],
+      "env": {
+        "RECALL_PROJECT": "recall",
+        "RECALL_API_KEY_FILE": "/Users/you/.recall/mcp.key",
+        "RECALL_URL": "http://127.0.0.1:6767"
+      }
+    }
+  }
+}'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          </div>
+        </article>
+
+        <article class="card agent-card reveal">
+          <div class="agent-head"><h3>OpenAI Codex</h3><span class="badge badge--cyan">TOML</span></div>
+          <p>Add to <code>~/.codex/config.toml</code>. <code>required = true</code> avoids a cold-start race during tool discovery.</p>
+          <div class="code-block">
+            <pre><code>[mcp_servers.recall]
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/recall/scripts/mcp-server.js"]
+env = { RECALL_PROJECT = "recall", RECALL_API_KEY_FILE = "/Users/you/.recall/mcp.key", RECALL_URL = "http://127.0.0.1:6767" }
+required = true
+default_tools_approval_mode = "approve"</code></pre>
+            <button class="copy" type="button" aria-label="Copy Codex configuration" data-copy='[mcp_servers.recall]
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/recall/scripts/mcp-server.js"]
+env = { RECALL_PROJECT = "recall", RECALL_API_KEY_FILE = "/Users/you/.recall/mcp.key", RECALL_URL = "http://127.0.0.1:6767" }
+required = true
+default_tools_approval_mode = "approve"'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          </div>
+        </article>
+
+        <article class="card agent-card reveal">
+          <div class="agent-head"><h3>Cursor</h3><span class="badge">stdio</span></div>
+          <p>Write <code>.cursor/mcp.json</code>, restart Cursor, then enable <code>recall</code> under Customize → MCPs.</p>
+          <div class="code-block">
+            <pre><code>{
+  "mcpServers": {
+    "recall": {
+      "type": "stdio",
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/recall/scripts/mcp-server.js"],
+      "env": {
+        "RECALL_PROJECT": "recall",
+        "RECALL_API_KEY_FILE": "/Users/you/.recall/mcp.key",
+        "RECALL_URL": "http://127.0.0.1:6767"
+      }
+    }
+  }
+}</code></pre>
+            <button class="copy" type="button" aria-label="Copy Cursor configuration" data-copy='{
+  "mcpServers": {
+    "recall": {
+      "type": "stdio",
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/recall/scripts/mcp-server.js"],
+      "env": {
+        "RECALL_PROJECT": "recall",
+        "RECALL_API_KEY_FILE": "/Users/you/.recall/mcp.key",
+        "RECALL_URL": "http://127.0.0.1:6767"
+      }
+    }
+  }
+}'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          </div>
+        </article>
+
+        <article class="card agent-card reveal">
+          <div class="agent-head"><h3>Any MCP client</h3><span class="badge">generic stdio</span></div>
+          <p>Launch the absolute Node path with the adapter script and the three environment variables.</p>
+          <div class="code-block">
+            <pre><code>/absolute/path/to/node \
+  /absolute/path/to/recall/scripts/mcp-server.js
+
+# env
+RECALL_PROJECT=recall
+RECALL_API_KEY_FILE=$HOME/.recall/mcp.key
+RECALL_URL=http://127.0.0.1:6767</code></pre>
+            <button class="copy" type="button" aria-label="Copy generic MCP configuration" data-copy='/absolute/path/to/node \
+  /absolute/path/to/recall/scripts/mcp-server.js
+
+# env
+RECALL_PROJECT=recall
+RECALL_API_KEY_FILE=$HOME/.recall/mcp.key
+RECALL_URL=http://127.0.0.1:6767'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------- architecture -->
+  <section class="section" id="architecture">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">Architecture</div>
+        <h2>Local by construction.</h2>
+        <p>The adapter is deliberately thin. Recall's backend owns SQLite, embeddings and authorization; agents only see validated tools.</p>
+      </div>
+      <div class="arch reveal">
+        <div class="arch-node">
+          <div class="label">Clients</div>
+          <h3>Your agents</h3>
+          <p>Claude Code, Codex, Cursor, any MCP client.</p>
+        </div>
+        <div class="arch-node">
+          <div class="label">Transport</div>
+          <h3>stdio MCP</h3>
+          <p>One adapter process per client. No public port.</p>
+        </div>
+        <div class="arch-node">
+          <div class="label">API</div>
+          <h3>Authenticated HTTP</h3>
+          <p>Loopback only. API key + container ownership.</p>
+        </div>
+        <div class="arch-node">
+          <div class="label">Storage</div>
+          <h3>SQLite</h3>
+          <p>One writer. Documents, memories and uploads.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ security -->
+  <section class="section" id="security">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-kicker">Security</div>
+        <h2>Private by default. Explicit by design.</h2>
+        <p>Recall is a local service, not a hosted account. These are the boundaries the code actually enforces.</p>
+      </div>
+      <div class="security-grid">
+        <ul class="check-list reveal">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>Loopback by default.</strong> The server binds <code>127.0.0.1</code>; Docker publishes to <code>127.0.0.1:6767</code>.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>Authentication on.</strong> The installed service runs with <code>AUTH_MODE=required</code>; <code>dev</code> mode is refused in production.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>Keys stay out of configs.</strong> The API key lives in a separate <code>0600</code> file; client configs reference the path.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>Container isolation.</strong> Every query is scoped to a project namespace; ownership is checked at the data layer.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>Verified releases.</strong> The installer downloads a versioned bundle and verifies its SHA-256 before extraction.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg><span><strong>No third-party scripts.</strong> The dashboard and this site load only same-origin CSS/JS; there is no analytics bundle.</span></li>
+        </ul>
+        <div class="panel reveal">
+          <h3>What this is not</h3>
+          <p>Recall is not a hardened multi-tenant cloud service. Do not expose it directly to the internet. If you need remote access, put an authenticated TLS proxy in front and keep <code>AUTH_MODE=required</code>.</p>
+          <h3 style="margin-top:20px">Data at rest</h3>
+          <p>SQLite and uploads are stored under your user account with restrictive permissions. Full-disk encryption (FileVault/LUKS) is still your responsibility.</p>
+          <p><a href="/security">Read the security model →</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------- cta -->
+  <section class="cta">
+    <div class="wrap">
+      <div class="section-kicker">Get started</div>
+      <h2>Give your agents continuity.</h2>
+      <p>Install Recall locally, connect the clients you already use, and stop re-explaining your project every session.</p>
+      <div class="cta-actions">
+        <a class="btn btn--primary" href="#install">Install Recall</a>
+        <a class="btn" href="/docs">Read the docs</a>
+        <a class="btn btn--ghost" href="{{REPO_URL}}" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">◐</span><span>recall</span></a>
+        <p>Persistent, private memory for AI agents. Self-hosted and MCP-ready.</p>
+      </div>
+      <div>
+        <h3>Product</h3>
+        <div class="footer-links">
+          <a href="/#features">Features</a>
+          <a href="/#install">Install</a>
+          <a href="/#agents">Agent integrations</a>
+          <a href="/changelog">Changelog</a>
+        </div>
+      </div>
+      <div>
+        <h3>Developers</h3>
+        <div class="footer-links">
+          <a href="/docs">Documentation</a>
+          <a href="/docs#configuration">Configuration</a>
+          <a href="/docs#troubleshooting">Troubleshooting</a>
+          <a href="{{REPO_URL}}" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <div>
+        <h3>Trust</h3>
+        <div class="footer-links">
+          <a href="/security">Security</a>
+          <a href="/docs#backup">Backup &amp; restore</a>
+          <a href="/docs#update">Updates &amp; rollback</a>
+          <a href="{{REPO_URL}}/releases" rel="noopener">Releases</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Recall · v{{VERSION}}</span>
+      <span>Local-first. No hosted memory. No telemetry.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

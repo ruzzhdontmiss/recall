@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation — Recall</title>
+<meta name="description" content="Install, configure and operate Recall: local setup, MCP client configuration, Docker, backup, updates, rollback and troubleshooting.">
+<meta name="theme-color" content="#06080a">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Recall documentation">
+<meta property="og:description" content="Install, configure and operate Recall locally.">
+<meta property="og:url" content="{{SITE_URL}}/docs">
+<link rel="canonical" href="{{SITE_URL}}/docs">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/" aria-label="Recall home"><span class="brand-mark" aria-hidden="true">◐</span><span>recall</span><small>v{{VERSION}}</small></a>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#features">Features</a>
+      <a href="/#install">Install</a>
+      <a href="/#agents">Agents</a>
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/security">Security</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn--ghost btn--sm" href="{{REPO_URL}}" rel="noopener">GitHub</a>
+      <a class="btn btn--primary btn--sm" href="/#install">Install</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap docs-layout">
+  <aside class="docs-nav" aria-label="Documentation sections">
+    <div class="group">
+      <h2>Start</h2>
+      <a href="#quickstart">Quick start</a>
+      <a href="#requirements">Requirements</a>
+      <a href="#install">Install</a>
+      <a href="#cli">CLI reference</a>
+    </div>
+    <div class="group">
+      <h2>Configure</h2>
+      <a href="#configuration">Configuration</a>
+      <a href="#agents">MCP clients</a>
+      <a href="#projects">Projects &amp; isolation</a>
+      <a href="#docker">Docker</a>
+    </div>
+    <div class="group">
+      <h2>Operate</h2>
+      <a href="#backup">Backup &amp; restore</a>
+      <a href="#update">Updates &amp; rollback</a>
+      <a href="#uninstall">Uninstall</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+    </div>
+    <div class="group">
+      <h2>More</h2>
+      <a href="/security">Security model</a>
+      <a href="/changelog">Changelog</a>
+      <a href="{{REPO_URL}}/blob/main/docs/MCP_SETUP.md">Full MCP guide</a>
+    </div>
+  </aside>
+
+  <div class="docs-content">
+    <h1>Documentation</h1>
+    <p class="lede">Recall is a local-first memory service for AI agents. This guide covers installation, the lifecycle CLI, MCP client setup, configuration, backup, updates and troubleshooting.</p>
+
+    <h2 id="quickstart">Quick start</h2>
+    <p>Install the verified release, start the local backend, then connect one or more MCP clients.</p>
+    <div class="code-block">
+      <pre><code>curl -fsSL {{INSTALL_URL}} | bash
+recall start
+recall mcp setup</code></pre>
+      <button class="copy" type="button" aria-label="Copy quick start" data-copy="curl -fsSL {{INSTALL_URL}} | bash
+recall start
+recall mcp setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>Check the result:</p>
+    <div class="code-block">
+      <pre><code>recall status
+recall doctor
+recall mcp status</code></pre>
+      <button class="copy" type="button" aria-label="Copy verification commands" data-copy="recall status
+recall doctor
+recall mcp status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+
+    <h2 id="requirements">Requirements</h2>
+    <ul>
+      <li><strong>Node.js 22 or newer.</strong> The installer verifies the major version.</li>
+      <li><strong>macOS</strong> (Apple Silicon or Intel) or <strong>Linux</strong> (x86_64 or ARM64 where native dependencies are available).</li>
+      <li><strong>Disk:</strong> roughly 1 GB free for the app and dependencies; the local embedding model adds a few hundred MB when first downloaded.</li>
+      <li><strong>Memory:</strong> 2 GB available is a practical minimum. Local embeddings load an ONNX model.</li>
+      <li><strong>No hosted account or API key.</strong> Dense embeddings run locally; the extractor has a regex baseline.</li>
+    </ul>
+
+    <h2 id="install">Install</h2>
+    <h3>Installer</h3>
+    <p>The installer is a shell script published as a versioned release asset. It detects the platform, checks prerequisites, downloads the matching bundle, verifies its SHA-256, installs under <code>~/.recall</code>, creates a <code>0600</code> API key and runs a health check.</p>
+    <div class="code-block">
+      <pre><code>curl -fsSL {{INSTALL_URL}} | bash</code></pre>
+      <button class="copy" type="button" aria-label="Copy installer command" data-copy="curl -fsSL {{INSTALL_URL}} | bash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>Useful flags and environment variables:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Option</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td><code>--version v0.2.0</code></td><td>Install a specific release instead of the script's pinned version.</td></tr>
+          <tr><td><code>--home &lt;dir&gt;</code></td><td>Use a different Recall home (default <code>~/.recall</code>).</td></tr>
+          <tr><td><code>--bin-dir &lt;dir&gt;</code></td><td>Where to link the <code>recall</code> command (default <code>~/.local/bin</code>).</td></tr>
+          <tr><td><code>--no-path</code></td><td>Do not append a PATH block to your shell rc file.</td></tr>
+          <tr><td><code>--no-start</code></td><td>Install and initialize, but do not start the backend.</td></tr>
+          <tr><td><code>--download-model</code></td><td>Pre-download the local embedding model now.</td></tr>
+          <tr><td><code>RECALL_ALLOW_INSECURE=1</code></td><td>Allow HTTP for a local mirror/test only. Never use for a real install.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><span aria-hidden="true">◆</span><div><strong>Verify before running.</strong> Download <code>install.sh</code> and its <code>.sha256</code> from the release, compare the checksum, read the script, then run it. A pipe-to-shell command always executes the downloaded script, so the release URL and TLS are part of the trust boundary.</div></div>
+
+    <h3>From source</h3>
+    <div class="code-block">
+      <pre><code>git clone {{REPO_URL}}.git
+cd recall
+npm ci
+npm run dev</code></pre>
+      <button class="copy" type="button" aria-label="Copy source install" data-copy="git clone {{REPO_URL}}.git
+cd recall
+npm ci
+npm run dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+
+    <h2 id="cli">CLI reference</h2>
+    <p>The installed command is <code>recall</code>. The older HTTP administration CLI remains available as <code>npm run recall -- &lt;command&gt;</code> and is not replaced.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>recall --help</code></td><td>Show commands and options.</td></tr>
+          <tr><td><code>recall version</code></td><td>Print version, Node version and platform.</td></tr>
+          <tr><td><code>recall init</code></td><td>Create config, data/cache/log directories, SQLite schema and a key if missing.</td></tr>
+          <tr><td><code>recall init --download-model</code></td><td>Also fetch and warm the embedding model.</td></tr>
+          <tr><td><code>recall init --rotate-key</code></td><td>Create a new key and revoke the previous one when its id is known.</td></tr>
+          <tr><td><code>recall start</code></td><td>Start the backend detached, write a PID file, wait for readiness.</td></tr>
+          <tr><td><code>recall stop</code></td><td>Graceful SIGTERM with a 15s timeout; <code>--force</code> escalates.</td></tr>
+          <tr><td><code>recall status</code></td><td>Process, health and readiness state; exits non-zero when not ready.</td></tr>
+          <tr><td><code>recall doctor</code></td><td>Checks Node, files, config, permissions, database, key, backend, auth and MCP catalog.</td></tr>
+          <tr><td><code>recall logs</code></td><td>Show recent backend logs (<code>--lines N</code>).</td></tr>
+          <tr><td><code>recall mcp setup</code></td><td>Write project MCP configs through the existing setup helper.</td></tr>
+          <tr><td><code>recall mcp status</code></td><td>Verify backend, key, project and the seven MCP tools.</td></tr>
+          <tr><td><code>recall backup</code></td><td>Create a verified backup under <code>~/.recall/backups</code>.</td></tr>
+          <tr><td><code>recall restore --from &lt;dir&gt; --to &lt;fresh&gt;</code></td><td>Restore beside the live data, never over it.</td></tr>
+          <tr><td><code>recall update --check</code></td><td>Compare the installed version with the latest release manifest.</td></tr>
+          <tr><td><code>recall update</code></td><td>Back up, stop, verify and install a newer release, then health-check it.</td></tr>
+          <tr><td><code>recall update --rollback</code></td><td>Switch back to the previous installed version.</td></tr>
+          <tr><td><code>recall uninstall</code></td><td>Remove code; preserve data, config, key and backups.</td></tr>
+          <tr><td><code>recall uninstall --purge --yes</code></td><td>Explicitly delete all local Recall data.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Installed layout</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>~/.recall/app/&lt;version&gt;/</code></td><td>Application code and dependencies. Safe to replace on update.</td></tr>
+          <tr><td><code>~/.recall/current</code></td><td>Symlink to the active version.</td></tr>
+          <tr><td><code>~/.recall/data/</code></td><td>SQLite database and uploaded documents. <strong>Back this up.</strong></td></tr>
+          <tr><td><code>~/.recall/cache/</code></td><td>Local embedding model cache. Regenerable.</td></tr>
+          <tr><td><code>~/.recall/mcp.key</code></td><td>API key, mode <code>0600</code>. Never commit it.</td></tr>
+          <tr><td><code>~/.recall/config.json</code></td><td>Paths and preferences, mode <code>0600</code>. No secret.</td></tr>
+          <tr><td><code>~/.recall/logs/recall.log</code></td><td>Backend stdout/stderr.</td></tr>
+          <tr><td><code>~/.recall/backups/</code></td><td>Verified backups, including pre-update snapshots.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="configuration">Configuration</h2>
+    <p>Advanced configuration uses the same environment variables as the server. <code>recall start</code> reads them from its environment and passes them to the backend; provider overrides are preserved.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Variable</th><th>Default</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>PORT</code></td><td><code>6767</code></td><td>Local API port. The installer stores it in <code>config.json</code>.</td></tr>
+          <tr><td><code>HOST</code></td><td><code>127.0.0.1</code></td><td>Bind address. Keep loopback unless a trusted proxy is in front.</td></tr>
+          <tr><td><code>AUTH_MODE</code></td><td><code>required</code></td><td>The CLI always starts with authentication required.</td></tr>
+          <tr><td><code>DATA_DIR</code></td><td><code>~/.recall/data</code></td><td>Database and uploads.</td></tr>
+          <tr><td><code>EMBEDDINGS_PROVIDER</code></td><td><code>xenova</code></td><td><code>xenova</code>, <code>openai</code>, <code>gemini</code> or <code>tfidf</code>.</td></tr>
+          <tr><td><code>EMBEDDINGS_CACHE_DIR</code></td><td><code>~/.recall/cache</code></td><td>Durable model cache.</td></tr>
+          <tr><td><code>EMBEDDINGS_OFFLINE</code></td><td><code>false</code></td><td>Refuse network model downloads.</td></tr>
+          <tr><td><code>EXTRACTION_PROVIDER</code></td><td><code>auto</code></td><td><code>auto</code>, <code>openai</code>, <code>anthropic</code>, <code>gemini</code> or <code>regex</code>.</td></tr>
+          <tr><td><code>MAX_UPLOAD_BYTES</code></td><td><code>10485760</code></td><td>Per-file upload limit.</td></tr>
+          <tr><td><code>RATE_LIMIT_PER_MIN</code></td><td><code>120</code></td><td>Per-key request budget.</td></tr>
+          <tr><td><code>RATE_LIMIT_EXPENSIVE_PER_MIN</code></td><td><code>30</code></td><td>Embedding/extraction budget.</td></tr>
+          <tr><td><code>RECALL_PROJECT</code></td><td>resolved</td><td>Project namespace for the MCP adapter.</td></tr>
+          <tr><td><code>RECALL_API_KEY_FILE</code></td><td><code>~/.recall/mcp.key</code></td><td>MCP adapter key file.</td></tr>
+          <tr><td><code>RECALL_URL</code></td><td><code>http://127.0.0.1:6767</code></td><td>MCP adapter API URL. Loopback-only unless explicitly overridden.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The full reference is in <a href="{{REPO_URL}}/blob/main/.env.example"><code>.env.example</code></a> and the <a href="{{REPO_URL}}/blob/main/README.md">README</a>.</p>
+
+    <h2 id="agents">MCP clients</h2>
+    <p>Run <code>recall mcp setup</code> in the project you want to connect. It shows the exact changes first, writes project-local config, never overwrites an existing <code>recall</code> entry, and keeps the key in the separate file.</p>
+    <h3>Claude Code</h3>
+    <p>Project scope is recommended. Create <code>.mcp.json</code> or run the setup helper, then start a session and approve the server in <code>/mcp</code>.</p>
+    <h3>OpenAI Codex</h3>
+    <p>Codex uses TOML. Add a <code>[mcp_servers.recall]</code> block to <code>~/.codex/config.toml</code> or a trusted project's <code>.codex/config.toml</code>. Keep <code>required = true</code> and, for headless <code>codex exec</code>, <code>default_tools_approval_mode = "approve"</code>.</p>
+    <h3>Cursor</h3>
+    <p>Use <code>.cursor/mcp.json</code> with <code>"type": "stdio"</code>. Restart Cursor, enable <code>recall</code> under Customize → MCPs, then check Output → MCP Logs.</p>
+    <h3>Generic stdio</h3>
+    <p>Launch <code>node /path/to/recall/scripts/mcp-server.js</code> with <code>RECALL_PROJECT</code>, <code>RECALL_API_KEY_FILE</code> and <code>RECALL_URL</code>.</p>
+    <p>Full client snippets and troubleshooting: <a href="{{REPO_URL}}/blob/main/docs/MCP_SETUP.md">docs/MCP_SETUP.md</a>.</p>
+
+    <h2 id="projects">Projects and isolation</h2>
+    <p>A <code>project</code> maps to Recall's existing container namespace. Resolution order is:</p>
+    <ol>
+      <li>explicit <code>project</code> (or <code>container</code>) argument;</li>
+      <li><code>RECALL_PROJECT</code>;</li>
+      <li>the nearest <code>.recall-project</code> file;</li>
+      <li>the git repository root name;</li>
+      <li>the current directory name.</li>
+    </ol>
+    <p>Searches are scoped to exactly one container, and ownership is enforced at the data layer. Use <code>recall_list_projects</code> in an agent to see the namespaces your key can access.</p>
+
+    <h2 id="docker">Docker</h2>
+    <p>The repository ships a multi-stage, non-root image and a Compose file with persistent volumes, a health check, graceful shutdown and a loopback-only published port.</p>
+    <div class="code-block">
+      <pre><code>cp .env.example .env
+docker compose up --build
+docker compose exec recall node scripts/healthcheck.js</code></pre>
+      <button class="copy" type="button" aria-label="Copy Docker commands" data-copy="cp .env.example .env
+docker compose up --build
+docker compose exec recall node scripts/healthcheck.js"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>Volumes: <code>recall-data</code> holds SQLite and uploads; <code>recall-cache</code> holds the model cache. Create an API key inside the container with <code>docker compose exec recall node scripts/key-cli.js create --tenant local --container recall</code>.</p>
+    <p>Do not scale the service past one replica: correctness depends on in-process state. For remote access, put an authenticated TLS reverse proxy in front; do not publish <code>0.0.0.0:6767</code>.</p>
+
+    <h2 id="backup">Backup and restore</h2>
+    <p>Backups include a consistent SQLite snapshot, every referenced upload, and a manifest with hashes and integrity results. They contain private data; protect them.</p>
+    <div class="code-block">
+      <pre><code>recall backup
+recall backup --out /secure/place/recall-2026-11-27
+recall restore --from /secure/place/recall-2026-11-27 --to ~/recall-restored</code></pre>
+      <button class="copy" type="button" aria-label="Copy backup commands" data-copy="recall backup
+recall backup --out /secure/place/recall-2026-11-27
+recall restore --from /secure/place/recall-2026-11-27 --to ~/recall-restored"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>Restore never writes over the live data directory. Restore beside it, verify the restored instance, then switch deliberately. The backup command verifies that every referenced upload is present and fails rather than publishing an incomplete backup.</p>
+
+    <h2 id="update">Updates and rollback</h2>
+    <p>Updates are only managed for installer-installed copies. The command checks a versioned release manifest, verifies the bundle checksum, takes a pre-update backup, stops the backend, switches the <code>current</code> symlink, starts the new version and waits for readiness.</p>
+    <div class="code-block">
+      <pre><code>recall update --check
+recall update
+recall update --rollback</code></pre>
+      <button class="copy" type="button" aria-label="Copy update commands" data-copy="recall update --check
+recall update
+recall update --rollback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>If the new version fails its health check, Recall switches the symlink back and restarts the previous version. The previous application directory is kept for rollback. Data is never overwritten; additive migrations run on start.</p>
+    <p>Release notes, compatibility and the full process: <a href="{{REPO_URL}}/blob/main/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
+
+    <h2 id="uninstall">Uninstall</h2>
+    <p><code>recall uninstall</code> removes application code, the launcher symlink and the installer's PATH block. It preserves <code>data</code>, <code>cache</code>, <code>backups</code>, <code>config.json</code> and <code>mcp.key</code> by default.</p>
+    <div class="code-block">
+      <pre><code>recall uninstall
+# Explicitly delete memories, uploads, backups, config and key:
+recall uninstall --purge --yes</code></pre>
+      <button class="copy" type="button" aria-label="Copy uninstall commands" data-copy="recall uninstall
+# Explicitly delete memories, uploads, backups, config and key:
+recall uninstall --purge --yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <h3><code>recall doctor</code> fails</h3>
+    <p>Start with the exact FAIL line and hint. The most common causes are a stopped backend, a key file with group/other permissions, or a data directory owned by another user.</p>
+    <div class="code-block">
+      <pre><code>recall status
+recall logs --lines 80
+recall doctor
+chmod 600 ~/.recall/mcp.key</code></pre>
+      <button class="copy" type="button" aria-label="Copy troubleshooting commands" data-copy="recall status
+recall logs --lines 80
+recall doctor
+chmod 600 ~/.recall/mcp.key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <h3>A client lists no tools</h3>
+    <ul>
+      <li>Use absolute paths for Node and <code>mcp-server.js</code>; GUI clients often do not inherit your shell <code>PATH</code>.</li>
+      <li>Restart the client after editing its config. Codex reads config at startup.</li>
+      <li>Cursor stdio entries need <code>"type": "stdio"</code>.</li>
+      <li>For Codex, keep <code>required = true</code>; optional servers may get only about one second to finish their initial tool list.</li>
+      <li>Run <code>recall mcp status</code> to verify the backend, key, project and catalog independently of the client.</li>
+    </ul>
+    <h3>Codex denies a write tool</h3>
+    <p>Headless <code>codex exec</code> runs approval policy <code>never</code>. Add <code>default_tools_approval_mode = "approve"</code> to the <code>[mcp_servers.recall]</code> block.</p>
+    <h3>Search is lexical instead of dense</h3>
+    <p>The backend reports this as <code>degraded</code>. It is a fallback, not a crash. Run <code>recall init --download-model</code> with network access, or point <code>EMBEDDINGS_LOCAL_MODEL_PATH</code> at a local model.</p>
+    <h3>Port already in use</h3>
+    <p>Set a different port in <code>config.json</code> or via <code>RECALL_PORT</code>, then update the MCP client's <code>RECALL_URL</code> to match.</p>
+
+    <h2 id="development">Local development</h2>
+    <div class="code-block">
+      <pre><code>npm ci
+npm test
+npm run dev
+npm run site:dev</code></pre>
+      <button class="copy" type="button" aria-label="Copy development commands" data-copy="npm ci
+npm test
+npm run dev
+npm run site:dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <p>The test suite starts real backends and real stdio MCP clients. Website changes are built into <code>dist/site</code> by <code>npm run site:build</code>.</p>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">◐</span><span>recall</span></a>
+        <p>Persistent, private memory for AI agents. Self-hosted and MCP-ready.</p>
+      </div>
+      <div><h3>Product</h3><div class="footer-links"><a href="/#features">Features</a><a href="/#install">Install</a><a href="/#agents">Agent integrations</a><a href="/changelog">Changelog</a></div></div>
+      <div><h3>Developers</h3><div class="footer-links"><a href="/docs">Documentation</a><a href="/docs#configuration">Configuration</a><a href="/docs#troubleshooting">Troubleshooting</a><a href="{{REPO_URL}}" rel="noopener">GitHub</a></div></div>
+      <div><h3>Trust</h3><div class="footer-links"><a href="/security">Security</a><a href="/docs#backup">Backup &amp; restore</a><a href="/docs#update">Updates &amp; rollback</a><a href="{{REPO_URL}}/releases" rel="noopener">Releases</a></div></div>
+    </div>
+    <div class="footer-bottom"><span>© 2026 Recall · v{{VERSION}}</span><span>Local-first. No hosted memory. No telemetry.</span></div>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

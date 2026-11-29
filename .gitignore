@@ -25,6 +25,9 @@ store.json
 .mcp.json
 .cursor/mcp.json
 
+# Built website and release artifacts
+dist/
+
 # Logs, temporary files, uploads and caches
 *.log
 logs/
@@ -38,3 +41,4 @@ coverage/
 
 # OS noise
 .DS_Store
+.vercel

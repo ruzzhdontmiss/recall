@@ -21,7 +21,7 @@
 services:
   recall:
     build: .
-    image: recall:0.1.0
+    image: recall:0.2.0
     restart: unless-stopped
     ports:
       - "127.0.0.1:6767:6767"

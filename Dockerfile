@@ -1,11 +1,11 @@
 # Recall — minimal production image.
 #
-#   docker build -t recall:0.1.0 .
+#   docker build -t recall:0.2.0 .
 #   docker run --rm -p 127.0.0.1:6767:6767 \
 #     -e AUTH_MODE=required \
 #     -v recall-data:/app/data \
 #     -v recall-cache:/app/.cache/transformers \
-#     recall:0.1.0
+#     recall:0.2.0
 #
 # Design notes:
 #  * Node 22 (the package "engines" floor is >=22) on Debian slim, built in two

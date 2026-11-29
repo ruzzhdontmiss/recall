@@ -1,9 +1,12 @@
 {
   "name": "recall-ai-memory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A self-hosted clone of the core supermemory.ai loop: add content, extract memories, build a user profile, hybrid search. Zero external services required.",
   "main": "server.js",
   "type": "commonjs",
+  "bin": {
+    "recall": "bin/recall.js"
+  },
   "engines": {
     "node": ">=22.0.0"
   },
@@ -28,6 +31,11 @@
     "mcp": "node scripts/mcp-server.js",
     "mcp:setup": "node scripts/setup-mcp.js",
     "mcp:doctor": "node scripts/mcp-doctor.js",
+    "prefetch:model": "node scripts/prefetch-model.js",
+    "site:build": "node scripts/build-site.js",
+    "site:dev": "node scripts/build-site.js && node scripts/serve-site.js",
+    "release:build": "node scripts/build-release.js",
+    "release:manifest": "node scripts/build-release.js --manifest-only",
     "smoke": "node scripts/smoke.js",
     "smoke:matrix": "node scripts/smoke-matrix.js"
   },

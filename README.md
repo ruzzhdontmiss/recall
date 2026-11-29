@@ -115,7 +115,41 @@ searchable at passage granularity:
 Fact extraction from an upload is **off by default**. Add `?extractFacts=true` to derive
 memories, which are then attributed to the source document (`documentId`) and removed with it.
 
-## Quick start
+## Install as a product
+
+The distribution release installs a versioned, checksum-verified bundle under
+`~/.recall` and adds a `recall` lifecycle command:
+
+```bash
+curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh | bash
+recall start
+recall mcp setup
+```
+
+The installer checks Node.js 22+, the OS/architecture, disk and memory, verifies
+the SHA-256 of the release, initializes SQLite and a `0600` API key, and waits for
+a readiness check. It does not use `sudo`, open a public port, or delete existing
+data. See [docs/INSTALL.md](docs/INSTALL.md) for options, layout, Docker and
+troubleshooting.
+
+Lifecycle commands:
+
+```text
+recall init | start | stop | status | doctor | logs
+recall mcp setup | mcp status
+recall backup | restore
+recall update [--check|--rollback]
+recall uninstall [--purge --yes]
+```
+
+The pre-existing authenticated HTTP administration CLI remains available as
+`npm run recall -- <command>`; the lifecycle command is a separate entry point.
+
+Releases are built by `.github/workflows/release.yml`; see
+[docs/RELEASING.md](docs/RELEASING.md) for the manifest, checksums, compatibility
+and rollback process.
+
+## Run from a checkout
 
 ```bash
 npm install
@@ -919,7 +953,7 @@ search, which still serves requests, so it must not restart-loop an otherwise
 healthy instance. A dense provider that failed to load shows up as `"degraded"`:
 
 ```json
-{"status":"degraded","ready":true,"degraded":true,"draining":false,"version":"0.1.0",
+{"status":"degraded","ready":true,"degraded":true,"draining":false,"version":"0.2.0",
  "dependencies":{"database":{"ok":true,"backend":"sqlite"},"storage":{"ok":true},
  "embeddings":{"ok":true,"provider":"uninitialized","configured":"openai","dense":false,
  "space":"uninitialized"}}}
@@ -936,7 +970,7 @@ init (`tini`, as in the image) so signals are delivered and zombies reaped.
 ### Container
 
 ```bash
-docker build -t recall:0.1.0 .
+docker build -t recall:0.2.0 .
 cp .env.example .env      # adjust; never commit it
 docker compose up --build
 ```

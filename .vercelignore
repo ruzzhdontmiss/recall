@@ -1,0 +1,15 @@
+dist/release
+*.tar.gz
+node_modules
+.cache
+data
+backups
+cache
+logs
+tmp
+uploads
+*.db*
+*.sqlite*
+*.pdf
+.git
+test
