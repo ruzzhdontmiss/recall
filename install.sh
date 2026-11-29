@@ -154,6 +154,9 @@ case "$MACHINE" in
   *) die "unsupported architecture: $MACHINE (releases cover arm64 and x86_64)" ;;
 esac
 PLATFORM="$OS-$ARCH"
+if [ "$PLATFORM" = "darwin-x86_64" ]; then
+  die "macOS Intel (x86_64) is not supported by the local ONNX embedding runtime; please use Docker"
+fi
 step "platform: $PLATFORM"
 
 # ----------------------------------------------------------- prerequisites ---

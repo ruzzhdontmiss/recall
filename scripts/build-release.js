@@ -23,7 +23,7 @@ const { spawnSync } = require("child_process");
 const release = require("../lib/cli/release");
 
 const ROOT = path.resolve(__dirname, "..");
-const SUPPORTED = ["darwin-arm64", "darwin-x86_64", "linux-x86_64", "linux-arm64"];
+const SUPPORTED = ["darwin-arm64", "linux-x86_64", "linux-arm64"];
 const RUNTIME_ENTRIES = [
   "server.js",
   "package.json",
