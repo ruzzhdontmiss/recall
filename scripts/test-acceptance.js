@@ -10,11 +10,11 @@ const ROOT = path.join(__dirname, "..");
 const RELEASE_DIR = path.join(ROOT, "dist", "release");
 const INSTALLER = path.join(ROOT, "install.sh");
 
-function runInstaller(base, home, bin, port, extraArgs = [], extraEnv = {}) {
+function runInstaller(installer, base, home, bin, port, extraArgs = [], extraEnv = {}) {
   return new Promise((resolve) => {
     const child = spawn(
       "bash",
-      [INSTALLER, "--home", home, "--bin-dir", bin, "--port", String(port), ...extraArgs],
+      [installer, "--home", home, "--bin-dir", bin, "--port", String(port), ...extraArgs],
       {
         cwd: ROOT,
         env: {
@@ -49,29 +49,44 @@ function runInstaller(base, home, bin, port, extraArgs = [], extraEnv = {}) {
 }
 
 async function runAcceptance() {
-  console.log("=== PHASE 7: REAL RELEASE ACCEPTANCE TEST ===");
+  const isLive = process.argv.includes("--live");
+  console.log(`=== PHASE 7: REAL RELEASE ACCEPTANCE TEST (${isLive ? "LIVE GITHUB RELEASE" : "LOCAL RELEASE ASSETS"}) ===`);
 
-  // Ensure release bundle exists
-  assert.ok(fs.existsSync(path.join(RELEASE_DIR, "version.json")), "version.json must exist in dist/release");
-  const manifest = JSON.parse(fs.readFileSync(path.join(RELEASE_DIR, "version.json"), "utf8"));
-  console.log(`[acceptance] Testing version: ${manifest.version} (${manifest.tag})`);
+  let server = null;
+  let releaseUrl = "";
+  let installerPath = INSTALLER;
 
-  // Start local release server
-  const serverPort = await freePort();
-  const server = http.createServer((req, res) => {
-    const name = decodeURIComponent((req.url || "/").split("?")[0]).replace(/^\//, "");
-    const file = path.join(RELEASE_DIR, name);
-    if (!file.startsWith(RELEASE_DIR) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      res.writeHead(404);
-      res.end("not found");
-      return;
-    }
-    res.writeHead(200, { "content-type": "application/octet-stream" });
-    res.end(fs.readFileSync(file));
-  });
-  await new Promise((r) => server.listen(serverPort, "127.0.0.1", r));
-  const releaseUrl = `http://127.0.0.1:${serverPort}`;
-  console.log(`[acceptance] Serving real release assets at ${releaseUrl}`);
+  if (isLive) {
+    console.log("[acceptance] Testing against live GitHub Release v0.2.0 assets...");
+    releaseUrl = "https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0";
+    const tmpScriptDir = fs.mkdtempSync("/tmp/recall-live-installer-");
+    installerPath = path.join(tmpScriptDir, "install.sh");
+    const res = await fetch("https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh");
+    if (!res.ok) throw new Error("Failed to download live install.sh: " + res.status);
+    fs.writeFileSync(installerPath, await res.text(), { mode: 0o755 });
+  } else {
+    // Ensure release bundle exists
+    assert.ok(fs.existsSync(path.join(RELEASE_DIR, "version.json")), "version.json must exist in dist/release");
+    const manifest = JSON.parse(fs.readFileSync(path.join(RELEASE_DIR, "version.json"), "utf8"));
+    console.log(`[acceptance] Testing version: ${manifest.version} (${manifest.tag})`);
+
+    // Start local release server
+    const serverPort = await freePort();
+    server = http.createServer((req, res) => {
+      const name = decodeURIComponent((req.url || "/").split("?")[0]).replace(/^\//, "");
+      const file = path.join(RELEASE_DIR, name);
+      if (!file.startsWith(RELEASE_DIR) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        res.writeHead(404);
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/octet-stream" });
+      res.end(fs.readFileSync(file));
+    });
+    await new Promise((r) => server.listen(serverPort, "127.0.0.1", r));
+    releaseUrl = `http://127.0.0.1:${serverPort}`;
+    console.log(`[acceptance] Serving real release assets at ${releaseUrl}`);
+  }
 
   const tempId = `recall-acc-${Date.now()}`;
   const tempHome = path.join("/tmp", `${tempId}-home`);
@@ -84,8 +99,8 @@ async function runAcceptance() {
 
   try {
     // 1 & 2 & 3: Run installer against the real release bundle
-    console.log("[step 1-3] Running install.sh against real release bundle asynchronously...");
-    const installRes = await runInstaller(releaseUrl, tempHome, tempBin, appPort, ["--no-path"]);
+    console.log(`[step 1-3] Running install.sh against ${isLive ? "live GitHub release" : "local release bundle"} asynchronously...`);
+    const installRes = await runInstaller(installerPath, releaseUrl, tempHome, tempBin, appPort, ["--no-path"]);
     assert.equal(installRes.status, 0, `install.sh failed:\n${installRes.stdout}\n${installRes.stderr}`);
     console.log("✓ Installer downloaded, verified SHA-256, and extracted real bundle.");
     assert.ok(installRes.stdout.includes("checksum verified"), "output must show checksum verified");
@@ -259,7 +274,7 @@ async function runAcceptance() {
         process.kill(pid, "SIGTERM");
       } catch {}
     }
-    await new Promise((r) => server.close(r));
+    if (server) await new Promise((r) => server.close(r));
     // Clean up temporary acceptance directories
     fs.rmSync(tempHome, { recursive: true, force: true });
     fs.rmSync(tempBin, { recursive: true, force: true });
