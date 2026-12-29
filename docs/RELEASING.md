@@ -32,7 +32,9 @@ disagree.
 | `install.sh` | Installer pinned to this version. |
 | `install.sh.sha256` | Checksum for manual verification. |
 
-Platforms: `darwin-arm64`, `linux-x86_64`, `linux-arm64` (macOS Intel uses Docker due to upstream ONNX runtime support).
+Platforms built by the workflow: `darwin-arm64`, `linux-x86_64`, `linux-arm64`.
+macOS Intel is not built (upstream ONNX runtime support; use Docker) and is
+unverified. Linux arm64 is built but has no clean-install verification yet.
 
 Manifest shape:
 

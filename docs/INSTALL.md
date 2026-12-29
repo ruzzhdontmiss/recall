@@ -19,7 +19,7 @@ before running.
 | Requirement | Detail |
 |---|---|
 | Node.js | 22 or newer. The installer checks the major version. |
-| OS | macOS (arm64 or x86_64) or Linux (x86_64 or arm64). Windows is not tested; use Docker. |
+| OS | macOS arm64, or Linux x86_64/arm64. macOS Intel, Windows, and untested architectures are unverified; use Docker or build from source. |
 | Disk | At least 1 GB free for the app and runtime dependencies. The embedding model adds a few hundred MB when downloaded. |
 | Memory | 2 GB available is a practical minimum. Below that the installer warns; local embeddings may fall back to lexical search. |
 | Tools | `curl`, `tar`, `gzip`. |
@@ -259,10 +259,11 @@ Pre-update backups remain under `~/.recall/backups`.
 
 | Platform | Installer | Lifecycle CLI | Notes |
 |---|---|---|---|
-| macOS arm64 | Verified | Verified | Clean install, persistence across restart, backup |
-| Linux x86_64 | Verified (Docker) | Verified in container | Native installer not yet recorded on a clean host |
-| macOS x86_64 | Unverified | Unverified | Bundle is built by CI |
-| Linux arm64 | Unverified | Unverified | Bundle is built by CI |
+| macOS arm64 | Verified | Verified | Isolated-home and live GitHub Release v0.2.0 acceptance: checksum install, dense search with cached model, MCP, backup/restore, update, rollback, uninstall/reinstall |
+| Linux x86_64 | Verified (Docker) | Verified in container | Docker Compose image, non-root, health, persistence and graceful shutdown; native installer not recorded on a clean Linux host |
+| macOS x86_64 | Not built | Unverified | Upstream ONNX runtime limitation; use Docker or build from source |
+| Linux arm64 | Bundle built by CI | Unverified | No clean-install test recorded for this release |
 
 Do not describe an unverified platform as supported until a clean-machine test is
-recorded in the release notes.
+recorded in the release notes. The macOS arm64 verification used an isolated
+`HOME` on the build machine, not a second physical machine.

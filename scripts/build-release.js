@@ -370,7 +370,7 @@ if (require.main === module) {
       [
         "Usage: node scripts/build-release.js [options]",
         "",
-        "  --platform <p>     darwin-arm64, darwin-x86_64, linux-x86_64, linux-arm64",
+        "  --platform <p>     darwin-arm64, linux-x86_64, linux-arm64",
         "  --version <v>      Release version (must match package.json)",
         "  --out <dir>        Output directory (default: dist/release)",
         "  --use-current      Copy the existing node_modules instead of npm ci",
