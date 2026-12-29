@@ -23,7 +23,7 @@
 
 <header class="nav">
   <div class="wrap nav-inner">
-    <a class="brand" href="/" aria-label="Recall home">
+    <a class="brand" href="/">
       <span class="brand-mark" aria-hidden="true">◐</span>
       <span>recall</span>
       <small>v{{VERSION}}</small>
@@ -213,7 +213,7 @@
         </div>
 
         <div class="tab-panel is-active" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
-          <p>Apple Silicon and Intel. Requires Node.js 22 or newer; the installer verifies it first.</p>
+          <p>Apple Silicon (arm64). Requires Node.js 22 or newer; the installer verifies it first. Intel Macs can use Docker.</p>
           <div class="code-block">
             <pre><code>curl -fsSL {{INSTALL_URL}} | bash</code></pre>
             <button class="copy" type="button" aria-label="Copy macOS install command" data-copy="curl -fsSL {{INSTALL_URL}} | bash">
@@ -224,7 +224,7 @@
         </div>
 
         <div class="tab-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
-          <p>Linux x86_64 and ARM64 where the native dependencies are available. Requires Node.js 22 or newer.</p>
+          <p>Linux x86_64 (verified via Docker) and ARM64 (bundle published, not yet verified). Requires Node.js 22 or newer.</p>
           <div class="code-block">
             <pre><code>curl -fsSL {{INSTALL_URL}} | bash</code></pre>
             <button class="copy" type="button" aria-label="Copy Linux install command" data-copy="curl -fsSL {{INSTALL_URL}} | bash">

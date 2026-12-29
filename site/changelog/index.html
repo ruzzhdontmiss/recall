@@ -20,7 +20,7 @@
 
 <header class="nav">
   <div class="wrap nav-inner">
-    <a class="brand" href="/" aria-label="Recall home"><span class="brand-mark" aria-hidden="true">◐</span><span>recall</span><small>v{{VERSION}}</small></a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">◐</span><span>recall</span><small>v{{VERSION}}</small></a>
     <nav class="nav-links" id="navLinks" aria-label="Main">
       <a href="/#how">How it works</a>
       <a href="/#features">Features</a>
@@ -83,7 +83,7 @@
       <li>Node.js 22 or newer is required.</li>
     </ul>
     <h3>Verified platforms</h3>
-    <p>macOS Apple Silicon (arm64), Linux x86_64, and Linux arm64 bundles are provided. macOS Intel users can run via Docker due to upstream ONNX runtime support.</p>
+    <p>macOS arm64 is verified for the installer, lifecycle CLI, updates, rollback and uninstall. Linux x86_64 is verified through Docker Compose; its native installer has not been run on a clean Linux host. Linux arm64 is built by CI but unverified. macOS Intel users can run via Docker due to upstream ONNX runtime support.</p>
 
     <h2 id="v010">v0.1.0 <span class="badge">previous</span></h2>
     <p>The initial Recall release: a self-hosted memory backend with extraction, a user profile, hybrid search, document ingestion, API keys, backup/restore and a stdio MCP adapter.</p>
