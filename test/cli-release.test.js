@@ -6,6 +6,8 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const semver = require("../lib/cli/semver");
 const release = require("../lib/cli/release");
+const buildRelease = require("../scripts/build-release");
+const pkg = require("../package.json");
 
 function tmp(prefix = "recall-release-test-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -26,6 +28,32 @@ function validManifest(overrides = {}) {
     ...overrides,
   };
 }
+
+test("current release metadata is consistent with the package version", () => {
+  assert.doesNotThrow(() => buildRelease.validateInstaller(pkg.version));
+  assert.throws(() => buildRelease.validateInstaller("0.0.0"), /install\.sh pins/);
+  assert.ok(
+    fs.existsSync(path.join(__dirname, "..", "docs", "releases", `${pkg.version}.md`)),
+    `missing docs/releases/${pkg.version}.md`
+  );
+  const compose = fs.readFileSync(path.join(__dirname, "..", "docker-compose.yml"), "utf8");
+  assert.match(compose, new RegExp(`^\\s*image:\\s*recall:${pkg.version.replace(/\./g, "\\.")}\\s*$`, "m"));
+});
+
+test("release bundles strip nested model caches from node_modules", () => {
+  const dir = tmp();
+  const nm = path.join(dir, "node_modules");
+  fs.mkdirSync(path.join(nm, "@huggingface", "transformers", ".cache", "Xenova"), { recursive: true });
+  fs.writeFileSync(path.join(nm, "@huggingface", "transformers", ".cache", "Xenova", "model.onnx"), "cached");
+  fs.writeFileSync(path.join(nm, "@huggingface", "transformers", "package.json"), "{}");
+  fs.mkdirSync(path.join(nm, ".cache"), { recursive: true });
+  fs.writeFileSync(path.join(nm, ".cache", "top.bin"), "cached");
+  buildRelease.stripModelCaches(nm);
+  assert.equal(fs.existsSync(path.join(nm, "@huggingface", "transformers", ".cache")), false);
+  assert.equal(fs.existsSync(path.join(nm, ".cache")), false);
+  assert.equal(fs.existsSync(path.join(nm, "@huggingface", "transformers", "package.json")), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 test("semver compares releases and rejects malformed versions", () => {
   assert.equal(semver.isValid("0.2.0"), true);

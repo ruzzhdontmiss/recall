@@ -1,6 +1,6 @@
 name: Release
 
-# Tag-driven release. Pushing v0.2.0 builds one bundle per platform, verifies
+# Tag-driven release. Pushing v0.2.1 builds one bundle per platform, verifies
 # the installer pin, merges a single version.json, and publishes a GitHub
 # Release with checksums. It never deploys the website or touches user data.
 
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to publish, for example v0.2.0"
+        description: "Existing tag to publish, for example v0.2.1"
         required: true
         type: string
 

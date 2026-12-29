@@ -43,6 +43,7 @@
   <aside class="docs-nav" aria-label="Changelog sections">
     <div class="group">
       <h2>Releases</h2>
+      <a href="#v021">v0.2.1</a>
       <a href="#v020">v0.2.0</a>
       <a href="#v010">v0.1.0</a>
     </div>
@@ -58,7 +59,23 @@
     <h1>Changelog</h1>
     <p class="lede">Notable changes to the Recall distribution. Compatibility and upgrade notes are included with each release. Installer-managed copies can check with <code>recall update --check</code>.</p>
 
-    <h2 id="v020">v0.2.0 <span class="badge badge--accent">current</span></h2>
+    <h2 id="v021">v0.2.1 <span class="badge badge--accent">current</span></h2>
+    <p>A maintenance release for the 0.2 distribution line. The REST API, SQLite schema, retrieval behaviour, MCP tools and configuration format are unchanged.</p>
+    <h3>Changed</h3>
+    <ul>
+      <li><strong>Dependency security refresh.</strong> Updated transitive <code>cross-spawn</code>, <code>hono</code> and <code>semver</code> packages in the lockfile; <code>npm audit --omit=dev</code> reports no vulnerabilities.</li>
+      <li><strong>Corrected fallback warning.</strong> <code>recall start</code> only reports lexical fallback when readiness shows the <code>tfidf</code> provider, instead of warning while local embeddings are still warming up.</li>
+      <li><strong>Accurate platform documentation.</strong> macOS Intel is not built (use Docker or source); the Linux ARM64 bundle is published but unverified; the native Linux x86_64 installer is unverified while Docker on x86_64 is verified.</li>
+      <li><strong>Release tooling.</strong> Live acceptance now targets the version in <code>package.json</code> (override with <code>RECALL_ACCEPTANCE_VERSION</code>). Docker metadata and installer pin use <code>0.2.1</code>, and local release builds strip nested <code>node_modules</code> model caches.</li>
+      <li><strong>Reinstall metadata.</strong> Installing over preserved configuration refreshes <code>installedVersion</code> and records <code>previousVersion</code>, so reinstalling after an uninstall reports the correct version.</li>
+      <li><strong>Website accessibility.</strong> Muted text meets WCAG contrast targets and brand links have clean accessible names. The home status card now reflects the current passing test count.</li>
+    </ul>
+    <h3>Upgrade</h3>
+    <p>Installer-managed 0.2.0 copies can run <code>recall update --check</code> then <code>recall update</code>. A verified pre-update backup is taken first, and <code>recall update --rollback</code> switches back to 0.2.0. Data and key files are preserved. No schema migration is required.</p>
+    <h3>Verification</h3>
+    <p>macOS arm64 is verified with an isolated <code>HOME</code>, including upgrade from public v0.2.0, rollback, backup restore, uninstall/reinstall and the live GitHub Release installer. Linux x86_64 is verified through Docker Compose. Linux ARM64, macOS Intel, Windows, the native Linux x86_64 installer, Vercel deployment and live Claude Code/Cursor clients remain unverified. First-run local embeddings need access to the model host unless the cache is pre-populated.</p>
+
+    <h2 id="v020">v0.2.0 <span class="badge">previous</span></h2>
     <p>This release turns the existing Recall backend into an installable developer product without changing its REST API, storage format or MCP tools.</p>
     <h3>Added</h3>
     <ul>

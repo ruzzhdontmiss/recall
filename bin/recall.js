@@ -193,7 +193,14 @@ async function cmdInit(args, env) {
   const json = has(args, "--json");
   const quiet = has(args, "--quiet");
   let config = configStore.load(env);
-  if (has(args, "--installed")) config.installed = true;
+  if (has(args, "--installed")) {
+    config.installed = true;
+    const activeVersion = version();
+    if (config.installedVersion && config.installedVersion !== activeVersion) {
+      config.previousVersion = config.installedVersion;
+    }
+    config.installedVersion = activeVersion;
+  }
   if (has(args, "--data-dir")) config.dataDir = path.resolve(valueOf(args, "--data-dir"));
   if (has(args, "--port")) {
     const port = Number.parseInt(valueOf(args, "--port"), 10);
@@ -203,7 +210,9 @@ async function cmdInit(args, env) {
   }
   if (has(args, "--tenant")) config.tenant = valueOf(args, "--tenant");
   if (has(args, "--container")) config.container = valueOf(args, "--container");
-  config.installedVersion = config.installedVersion || version();
+  if (!has(args, "--installed")) {
+    config.installedVersion = config.installedVersion || version();
+  }
 
   configStore.ensureDirs(configStore.resolveLayout(config, env));
   initDatabase(config, env);

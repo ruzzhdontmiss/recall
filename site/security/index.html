@@ -99,6 +99,7 @@
 
     <h2 id="releases">Release verification</h2>
     <p>Installs and updates resolve a versioned release manifest, download the platform bundle over HTTPS, and verify its SHA-256 before extraction. Extraction rejects absolute paths, <code>..</code> traversal and archives with more than one top-level directory. The CLI then reads the bundle's <code>package.json</code> and refuses a version mismatch.</p>
+    <p>SHA-256 checksums verify integrity against the release manifest; they are not independent publisher authentication. The manifest and the bundle come from the same release endpoint, and artifact signing is not implemented. For higher assurance, inspect the release assets and build provenance independently before installing.</p>
     <p>The updater takes a verified backup before switching versions, keeps the previous application directory, and rolls back if the new version does not become ready. It never deletes the database as part of an update.</p>
 
     <h2 id="installer">Installer</h2>

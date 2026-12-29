@@ -24,6 +24,8 @@ test("docker: validate configuration, compose lint, non-root user and persistent
   // - persistent volumes configured
   assert.match(configText, /recall-data/);
   assert.match(configText, /recall-cache/);
+  // - image tag tracks the current package version
+  assert.match(configText, new RegExp(`image:\\s*recall:${require("../package.json").version.replace(/\./g, "\\.")}`));
   // - resource limits
   assert.match(configText, /cpus:\s*2/);
   assert.match(configText, /memory:\s*"2147483648"/);

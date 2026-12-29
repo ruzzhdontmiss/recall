@@ -116,12 +116,29 @@ function copyApp(appDir) {
   }
 }
 
+function stripModelCaches(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name === ".cache") {
+      fs.rmSync(full, { recursive: true, force: true });
+      continue;
+    }
+    stripModelCaches(full);
+  }
+}
+
 function installDependencies(appDir, { useCurrent }) {
+  const destination = path.join(appDir, "node_modules");
   if (useCurrent) {
     const source = path.join(ROOT, "node_modules");
     if (!fs.existsSync(source)) throw new Error("node_modules is missing; run npm ci first");
     console.log("  copying the current node_modules (--use-current)");
-    fs.cpSync(source, path.join(appDir, "node_modules"), { recursive: true });
+    fs.cpSync(source, destination, {
+      recursive: true,
+      filter: (src) => path.basename(src) !== ".cache",
+    });
   } else {
     console.log("  installing production dependencies with npm ci");
     run("npm", ["ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], {
@@ -129,7 +146,7 @@ function installDependencies(appDir, { useCurrent }) {
       stdio: "inherit",
     });
   }
-  fs.rmSync(path.join(appDir, "node_modules", ".cache"), { recursive: true, force: true });
+  stripModelCaches(destination);
 }
 
 function verifyRuntime(appDir) {
@@ -385,4 +402,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildRelease, writeManifest, findForbidden, validateInstaller, minNodeMajor };
+module.exports = { buildRelease, writeManifest, findForbidden, validateInstaller, minNodeMajor, stripModelCaches };

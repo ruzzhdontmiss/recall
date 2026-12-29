@@ -7,7 +7,7 @@ as a background Node.js process on `127.0.0.1`, stores data in SQLite under
 The installer is a shell script published as a versioned GitHub release asset:
 
 ```bash
-curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh | bash
+curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.1/install.sh | bash
 ```
 
 No branded domain is live for this release. Use the versioned URL above, or
@@ -70,8 +70,8 @@ The installer never prints the API key. It prints the key file path instead.
 ```text
 ~/.recall/
 ├── app/
-│   └── 0.2.0/              application code and node_modules
-├── current -> app/0.2.0    active version
+│   └── 0.2.1/              application code and node_modules
+├── current -> app/0.2.1    active version
 ├── data/                   SQLite database and uploads (back this up)
 ├── cache/                  local embedding model cache (regenerable)
 ├── logs/recall.log         backend stdout/stderr

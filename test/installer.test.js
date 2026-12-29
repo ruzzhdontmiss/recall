@@ -11,7 +11,9 @@ const release = require("../lib/cli/release");
 
 const ROOT = path.join(__dirname, "..");
 const INSTALLER = path.join(ROOT, "install.sh");
-const VERSION = "0.2.0";
+// The installer test exercises the script's current pinned default, so it
+// follows package.json rather than pinning a historical release fixture.
+const VERSION = require("../package.json").version;
 const PLATFORM = release.currentPlatform();
 
 function sha256(file) {

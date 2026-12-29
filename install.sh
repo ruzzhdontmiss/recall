@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recall installer.
 #
-#   curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh | bash
+#   curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.1/install.sh | bash
 #
 # What it does:
 #   1. checks OS, architecture, Node.js, disk and memory
@@ -19,7 +19,7 @@
 set -eu
 set -o pipefail
 
-DEFAULT_VERSION="0.2.0"
+DEFAULT_VERSION="0.2.1"
 REPO="${RECALL_REPO:-ruzzhdontmiss/recall}"
 VERSION="${RECALL_VERSION:-$DEFAULT_VERSION}"
 HOME_DIR="${RECALL_HOME:-$HOME/.recall}"

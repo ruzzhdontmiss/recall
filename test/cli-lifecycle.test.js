@@ -151,6 +151,33 @@ test("lifecycle: init, start, doctor, backup, restart and persistence", { timeou
   }
 });
 
+test("lifecycle: init --installed refreshes version metadata without losing the previous version", { timeout: 60000 }, async () => {
+  const home = mkTmp("recall-cli-installed-");
+  const port = await freePort();
+  const pkg = require("../package.json");
+  try {
+    fs.writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({ schemaVersion: 1, installed: true, installedVersion: "0.2.0", url: `http://127.0.0.1:${port}`, port }, null, 2),
+      { mode: 0o600 }
+    );
+    const first = parse(run(home, port, ["init", "--installed", "--json"]), "init installed");
+    assert.equal(first.version, pkg.version);
+    const config = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    assert.equal(config.installed, true);
+    assert.equal(config.installedVersion, pkg.version);
+    assert.equal(config.previousVersion, "0.2.0");
+
+    const second = parse(run(home, port, ["init", "--installed", "--json"]), "init installed again");
+    assert.equal(second.version, pkg.version);
+    const after = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    assert.equal(after.installedVersion, pkg.version);
+    assert.equal(after.previousVersion, "0.2.0");
+  } finally {
+    rm(home);
+  }
+});
+
 test("lifecycle: start is idempotent and stop is safe when already stopped", { timeout: 90000 }, async () => {
   const home = mkTmp("recall-cli-idem-");
   const port = await freePort();

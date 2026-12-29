@@ -121,7 +121,7 @@ The distribution release installs a versioned, checksum-verified bundle under
 `~/.recall` and adds a `recall` lifecycle command:
 
 ```bash
-curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh | bash
+curl -fsSL https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.1/install.sh | bash
 recall start
 recall mcp setup
 ```
@@ -953,7 +953,7 @@ search, which still serves requests, so it must not restart-loop an otherwise
 healthy instance. A dense provider that failed to load shows up as `"degraded"`:
 
 ```json
-{"status":"degraded","ready":true,"degraded":true,"draining":false,"version":"0.2.0",
+{"status":"degraded","ready":true,"degraded":true,"draining":false,"version":"0.2.1",
  "dependencies":{"database":{"ok":true,"backend":"sqlite"},"storage":{"ok":true},
  "embeddings":{"ok":true,"provider":"uninitialized","configured":"openai","dense":false,
  "space":"uninitialized"}}}
@@ -970,7 +970,7 @@ init (`tini`, as in the image) so signals are delivered and zombies reaped.
 ### Container
 
 ```bash
-docker build -t recall:0.2.0 .
+docker build -t recall:0.2.1 .
 cp .env.example .env      # adjust; never commit it
 docker compose up --build
 ```

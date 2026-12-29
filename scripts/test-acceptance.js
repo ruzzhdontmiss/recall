@@ -57,11 +57,13 @@ async function runAcceptance() {
   let installerPath = INSTALLER;
 
   if (isLive) {
-    console.log("[acceptance] Testing against live GitHub Release v0.2.0 assets...");
-    releaseUrl = "https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0";
+    const version = process.env.RECALL_ACCEPTANCE_VERSION || require("../package.json").version;
+    const tag = `v${version}`;
+    console.log(`[acceptance] Testing against live GitHub Release ${tag} assets...`);
+    releaseUrl = `https://github.com/ruzzhdontmiss/recall/releases/download/${tag}`;
     const tmpScriptDir = fs.mkdtempSync("/tmp/recall-live-installer-");
     installerPath = path.join(tmpScriptDir, "install.sh");
-    const res = await fetch("https://github.com/ruzzhdontmiss/recall/releases/download/v0.2.0/install.sh");
+    const res = await fetch(`https://github.com/ruzzhdontmiss/recall/releases/download/${tag}/install.sh`);
     if (!res.ok) throw new Error("Failed to download live install.sh: " + res.status);
     fs.writeFileSync(installerPath, await res.text(), { mode: 0o755 });
   } else {
