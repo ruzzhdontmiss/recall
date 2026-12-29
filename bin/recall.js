@@ -324,7 +324,8 @@ async function cmdStart(args, env) {
     if (json) return printJson(result);
     out(`Recall started (pid ${child.pid}) at ${config.url}`);
     out(`  log: ${layout.logFile}`);
-    if (ready.status === "degraded") {
+    const embeddingState = ready.dependencies && ready.dependencies.embeddings;
+    if (ready.status === "degraded" && embeddingState && embeddingState.provider === "tfidf") {
       out("  note: dense embeddings are unavailable; search is running lexically. Run `recall doctor`.");
     }
     return 0;
